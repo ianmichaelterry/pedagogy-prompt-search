@@ -13,7 +13,7 @@ class FakeClient:
 
 
 ALL = ["kimi", "qwen3", "gemma", "gpt-oss", "olmo",
-       "glm-5", "minimax-m2", "deepseek-v4-flash"]
+       "minimax-m2", "deepseek-v4-flash"]
 
 
 def test_constraints_hold_on_default_roster():
@@ -45,10 +45,10 @@ def test_resolve_all_available():
     rr = resolve(r, FakeClient(ALL))
     assert rr.subject == "qwen3"
     assert rr.user_sim == "gpt-oss"
-    assert sorted(rr.judges) == sorted(["deepseek-v4-flash", "glm-5",
+    assert sorted(rr.judges) == sorted(["deepseek-v4-flash", "gpt-oss",
                                         "minimax-m2", "kimi", "gemma"])
     assert rr.substitutions == []
-    assert set(rr.buckets["judge-a"]) == {"deepseek-v4-flash", "glm-5", "minimax-m2"}
+    assert set(rr.buckets["judge-a"]) == {"deepseek-v4-flash", "gpt-oss", "minimax-m2"}
 
 
 def test_resolve_substitutes_missing_judge():

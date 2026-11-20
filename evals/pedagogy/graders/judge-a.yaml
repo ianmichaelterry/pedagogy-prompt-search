@@ -1,4 +1,3 @@
 name: judge-a
-judges: [deepseek-v4-flash, glm-5, minimax-m2]
+judges: [deepseek-v4-flash, gpt-oss, minimax-m2]
 temperature: 0.1
-max_tokens: 1400

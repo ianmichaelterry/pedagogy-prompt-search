@@ -19,9 +19,10 @@ def test_seed_corpus_lints_clean():
 
 def test_seed_distribution_matrix():
     tasks = load_all_tasks()
-    single = [t for t in tasks if not t.is_multi]
-    multi = [t for t in tasks if t.is_multi]
-    assert len(tasks) == 32
+    seeds = [t for t in tasks if t.seed]
+    single = [t for t in seeds if not t.is_multi]
+    multi = [t for t in seeds if t.is_multi]
+    assert len(seeds) == 32
     assert len(multi) == 8
     by_cat = {}
     for t in single:

@@ -48,9 +48,7 @@ class SearchCfg:
     sampling: dict = field(
         default_factory=lambda: {
             "subject_temperature": 0.3,
-            "subject_max_tokens": 4096,
             "judge_temperature": 0.1,
-            "judge_max_tokens": 4000,
             "generator_temperature": 1.0,
             "usersim_temperature": 0.7,
             "seed": 42,

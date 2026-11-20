@@ -125,7 +125,7 @@ class NRPClient:
         messages: list[dict],
         role_tag: str = "gen",
         temperature: float = 0.7,
-        max_tokens: int = 2048,
+        max_tokens: int | None = None,
         context: dict | None = None,
     ) -> str:
         assert role_tag in ROLE_TAGS, role_tag
@@ -137,25 +137,26 @@ class NRPClient:
             try:
                 with self._sem:
                     t0 = time.time()
-                    resp = self._client.chat.completions.create(
-                        model=model,
-                        messages=messages,
-                        temperature=temperature,
-                        max_tokens=max_tokens,
-                    )
+                    # max_tokens omitted unless explicitly set: responses are
+                    # never cut off by an artificial cap (user decision
+                    # 2026-11-20; supersedes D9's raised-but-capped budgets).
+                    kw: dict = {"model": model, "messages": messages,
+                                "temperature": temperature}
+                    if max_tokens is not None:
+                        kw["max_tokens"] = max_tokens
+                    resp = self._client.chat.completions.create(**kw)
                 latency = time.time() - t0
                 text = resp.choices[0].message.content or ""
                 if not text.strip():
-                    # Reasoning models can burn the whole max_tokens budget on
-                    # reasoning and emit no content (finish_reason=length).
-                    # Never treat that as a success — the retried call re-rolls
-                    # the reasoning length (stochastic), and callers already
-                    # handle per-role retries (spec §8.2).
+                    # Reasoning models can run out of output space and emit
+                    # no content (finish_reason=length at the server's context
+                    # limit). Never treat that as a success — retry re-rolls
+                    # the reasoning length (stochastic).
                     fr = getattr(resp.choices[0], "finish_reason", "?")
                     raise RuntimeError(
-                        f"empty completion (finish_reason={fr}, "
-                        f"max_tokens={max_tokens}; reasoning likely ate the "
-                        f"budget — raise the call-site max_tokens)")
+                        f"empty completion (finish_reason={fr}; the model "
+                        f"produced no visible content — likely runaway "
+                        f"reasoning)")
                 usage = getattr(resp, "usage", None)
                 rec = CallRecord(
                     ts=time.time(),

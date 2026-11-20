@@ -57,7 +57,7 @@ class SearchContext:
         self.budgets.save(STATE_DIR / "ledger.json")
         self.archive.save(STATE_DIR / "archive.json")
 
-    def gen_chat(self, messages: list[dict], max_tokens: int = 6000,
+    def gen_chat(self, messages: list[dict],
                  temperature: float | None = None,
                  cand_id: str | None = None, purpose: str = "") -> str:
         roster = load_roster()
@@ -67,8 +67,7 @@ class SearchContext:
             context["cand_id"] = cand_id
             context["config"] = cand_id  # site joins calls → candidate pages
         return self.client.chat(roster.generator, messages, role_tag="gen",
-                                temperature=temp, max_tokens=max_tokens,
-                                context=context)
+                                temperature=temp, context=context)
 
 
 def category_summary() -> str:

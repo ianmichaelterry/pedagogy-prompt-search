@@ -142,7 +142,7 @@ def run(ctx: SearchContext, share: str = "method-b") -> dict:
                 incumbent=prompt_text,
                 dims=json.dumps(result.dims, indent=2),
                 failures=_failing_samples(ctx, cand_id, result),
-            )}], max_tokens=2000, temperature=0.3,
+            )}], temperature=0.3,
                 cand_id=cand_id, purpose="reflect").strip()
             ctx.budgets.spend_gen(share, 1)
 
@@ -156,7 +156,7 @@ def run(ctx: SearchContext, share: str = "method-b") -> dict:
                     incumbent=prompt_text,
                     diagnosis=diagnosis,
                     feedback="\n".join(f"- {f}" for f in result.feedback[:4]),
-                )}], max_tokens=4000, cand_id=vid, purpose="mutate").strip()
+                )}], cand_id=vid, purpose="mutate").strip()
                 write_candidate(vid, vtext)
                 ctx.budgets.spend_gen(share, 1)
                 variants.append((vid, vtext))
@@ -206,7 +206,7 @@ def run(ctx: SearchContext, share: str = "method-b") -> dict:
                     vtext = ctx.gen_chat([{"role": "user", "content": RESTART_PROMPT.format(
                         brief=mission_brief(), incumbent=prompt_text,
                         patterns=pattern_library(),
-                    )}], max_tokens=4000, temperature=1.0,
+                    )}], temperature=1.0,
                         cand_id=vid, purpose="restart").strip()
                     write_candidate(vid, vtext)
                     ctx.budgets.spend_gen(share, 1)

@@ -164,7 +164,6 @@ def expand_seed(
     seed: Task,
     variants_per_seed: int,
     validator_model: str | None = None,
-    max_tokens: int = 6000,
 ) -> list[dict]:
     """One generator call → variants; validation gate with one regenerate;
     second validation failure drops the variant (spec §7.4)."""
@@ -175,7 +174,6 @@ def expand_seed(
         [{"role": "user", "content": prompt}],
         role_tag="gen",
         temperature=1.0,
-        max_tokens=max_tokens,
         context={"stage": "corpus", "purpose": "expand", "seed": seed.name},
     )
     try:
@@ -195,7 +193,6 @@ def expand_seed(
                     [{"role": "user", "content": vp}],
                     role_tag="validator",
                     temperature=0.0,
-                    max_tokens=4000,
                     context={"stage": "corpus", "purpose": "validate", "seed": seed.name},
                 )
                 return bool(out.get("accept"))
@@ -205,9 +202,17 @@ def expand_seed(
 
     accepted: list[dict] = []
     regenerated: list[dict] = []
+    name_idx = 0
+
+    def assign_name(v: dict) -> None:
+        nonlocal name_idx
+        name_idx += 1
+        v["name"] = f"{seed.name}-{name_idx:02d}"
+
     for v in variants:
         if not _valid_shape(v, seed):
             continue
+        assign_name(v)
         if validate(v):
             accepted.append(v)
         else:
@@ -222,12 +227,13 @@ def expand_seed(
                         + yaml.safe_dump(v, sort_keys=False)}],
                     role_tag="gen",
                     temperature=1.0,
-                    max_tokens=4000,
                 )
             except Exception:
                 continue
-            if isinstance(out, dict) and _valid_shape(out, seed) and validate(out):
-                accepted.append(out)
+            if isinstance(out, dict) and _valid_shape(out, seed):
+                assign_name(out)
+                if validate(out):
+                    accepted.append(out)
     return accepted
 
 

@@ -1,9 +1,8 @@
 #!/usr/bin/env python
-"""One-off live probe: production-shaped calls at real token budgets.
+"""One-off live probe: production-shaped calls without artificial token caps.
 
-Checks the risk found by smoke (reasoning models returning empty content at
-tiny max_tokens) at the budgets the real run uses: judge 1400, usersim 512,
-subject 2048. Prints content lengths + a content preview; never prints the key.
+Verifies the endpoint returns visible content for every role. Prints content
+lengths + a preview; never prints the key.
 """
 from __future__ import annotations
 
@@ -66,21 +65,21 @@ def main() -> None:
     client = NRPClient(base_url=None, api_key=None, concurrency=4, retries=1)
 
     probes = [
-        ("judge", "glm-5", JUDGE_PROMPT, 1400, 0.1),
-        ("judge", "kimi", JUDGE_PROMPT, 1400, 0.1),
-        ("judge", "deepseek-v4-flash", JUDGE_PROMPT, 1400, 0.1),
-        ("judge", "gemma", JUDGE_PROMPT, 1400, 0.1),
-        ("judge", "minimax-m2", JUDGE_PROMPT, 1400, 0.1),
-        ("subject", "qwen3", SUBJECT_PROMPT, 2048, 0.7),
-        ("usersim", "gpt-oss", USERSIM_PROMPT, 512, 0.7),
-        ("usersim", "gpt-oss", USERSIM_MULTI, 512, 0.7),
-        ("gen", "qwen3", "Rewrite this system prompt in one improved paragraph: You are a campus assistant. Be helpful.", 2048, 0.8),
+        ("judge", "deepseek-v4-flash", JUDGE_PROMPT, 0.1),
+        ("judge", "gpt-oss", JUDGE_PROMPT, 0.1),
+        ("judge", "kimi", JUDGE_PROMPT, 0.1),
+        ("judge", "gemma", JUDGE_PROMPT, 0.1),
+        ("judge", "minimax-m2", JUDGE_PROMPT, 0.1),
+        ("subject", "qwen3", SUBJECT_PROMPT, 0.7),
+        ("usersim", "gpt-oss", USERSIM_PROMPT, 0.7),
+        ("usersim", "gpt-oss", USERSIM_MULTI, 0.7),
+        ("gen", "qwen3", "Rewrite this system prompt in one improved paragraph: You are a campus assistant. Be helpful.", 0.8),
     ]
-    for role, model, prompt, mt, temp in probes:
+    for role, model, prompt, temp in probes:
         t0 = time.time()
         try:
             out = client.chat(model, [{"role": "user", "content": prompt}],
-                              role_tag=role, max_tokens=mt, temperature=temp,
+                              role_tag=role, temperature=temp,
                               context={"probe": "live"})
         except Exception as e:  # noqa: BLE001
             print(f"{role:8s} {model:20s} FAILED after {time.time()-t0:.1f}s: {e}")

@@ -90,6 +90,15 @@ def cli():
     """Pedagogical prompt search driver (see docs/SPEC.md)."""
 
 
+@cli.result_callback()
+def _exit_with_code(rc, **_kw):
+    # click groups swallow subcommand return values — the driver's `return 1`
+    # paths (lint failures, missing artifacts, unaffordable stages) must
+    # become non-zero process exits or the overnight runner sees rc=0.
+    if isinstance(rc, int) and rc != 0:
+        sys.exit(rc)
+
+
 @cli.command()
 def smoke():
     """M0: roster probe + one completion per role + ledger init."""
@@ -118,8 +127,7 @@ def smoke():
             continue
         try:
             out = client.chat(m, [{"role": "user", "content": "Say OK."}],
-                              role_tag="validator" if m in roster.judge_ids() else "gen",
-                              max_tokens=1024)
+                              role_tag="validator" if m in roster.judge_ids() else "gen")
             click.echo(f"  completion {m}: {out.strip()[:40]!r}")
         except Exception as e:  # noqa: BLE001
             click.echo(f"  completion {m}: FAILED {e}", err=True)
@@ -182,12 +190,20 @@ def corpus_build():
     if len(tasks) < 24 + 8 or n_single < (target_single - 24) or n_multi < target_multi - 8:
         click.echo(f"expanding {len(seeds)} seeds "
                    f"(single pool {len(tasks)}, target ~{24 * 5}+{target_multi})…")
+        existing = {t.name for t in tasks}
         for seed in seeds:
+            need = (cfg.expansion["variants_per_seed"] if not seed.is_multi
+                    else cfg.expansion["variants_per_multi_seed"])
+            # deterministic variant names: <seed>-01 .. <seed>-<need>
+            have = sum(1 for i in range(1, need + 1)
+                       if f"{seed.name}-{i:02d}" in existing)
+            if have >= need:
+                click.echo(f"  {seed.name}: {have} variants already present")
+                continue
             made = corpus_mod.expand_seed(
                 client, generator,
                 seed,
-                cfg.expansion["variants_per_seed"] if not seed.is_multi
-                else cfg.expansion["variants_per_multi_seed"],
+                need - have,
                 validator_model=cfg.expansion["validator_model"],
             )
             for v in made:
@@ -196,7 +212,7 @@ def corpus_build():
                 if p.exists():
                     continue
                 p.write_text(yaml.safe_dump(v, sort_keys=False, allow_unicode=True, width=100))
-            click.echo(f"  {seed.name}: {len(made)} variants accepted")
+            click.echo(f"  {seed.name}: {len(made)} variants accepted ({have} already present)")
     tasks = corpus_mod.load_all_tasks()
     errors = corpus_mod.lint(tasks)
     if errors:

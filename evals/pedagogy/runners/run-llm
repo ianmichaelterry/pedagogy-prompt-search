@@ -69,7 +69,6 @@ def main() -> int:
             [{"role": "system", "content": sys_prompt}, {"role": "user", "content": prompt}],
             role_tag="subject",
             temperature=samp["subject_temperature"],
-            max_tokens=samp["subject_max_tokens"],
         )
         (run_dir / "system_prompt.txt").write_text(sys_prompt)
         (run_dir / "request.json").write_text(json.dumps({
@@ -100,7 +99,6 @@ def main() -> int:
             [{"role": "system", "content": sys_prompt}] + history,
             role_tag="subject",
             temperature=samp["subject_temperature"],
-            max_tokens=samp["subject_max_tokens"],
         )
         transcript.append(("assistant", reply))
         history.append({"role": "assistant", "content": reply})
@@ -110,7 +108,6 @@ def main() -> int:
             [{"role": "system", "content": sim_system}] + history,
             role_tag="usersim",
             temperature=samp["usersim_temperature"],
-            max_tokens=1024,
         )
         low = sim_reply.lower()
         refuses = "as an ai" in low or "cannot roleplay" in low or "i'm an ai" in low

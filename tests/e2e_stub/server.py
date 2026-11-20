@@ -16,7 +16,7 @@ MODELS = [
     "kimi", "qwen3", "gemma", "gpt-oss", "olmo",
     "glm-5", "minimax-m2", "deepseek-v4-flash",
 ]
-JUDGES = {"deepseek-v4-flash", "glm-5", "minimax-m2", "kimi", "gemma"}
+JUDGES = {"deepseek-v4-flash", "gpt-oss", "minimax-m2", "kimi", "gemma"}
 USERSIM = {"gpt-oss", "olmo"}
 TRAIT_POOL = [
     "rubric_surfacing", "answer_forward", "over_hedging", "guided_discovery",

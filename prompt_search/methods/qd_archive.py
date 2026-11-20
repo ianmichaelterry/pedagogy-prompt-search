@@ -74,7 +74,7 @@ def run(ctx: SearchContext, share: str = "method-c") -> Archive:
                 traits=_fmt_traits(parent_traits),
                 feedback="\n".join(feedback),
                 goal=goal,
-            )}], max_tokens=4000, cand_id=cand_id, purpose="vary").strip()
+            )}], cand_id=cand_id, purpose="vary").strip()
             write_candidate(cand_id, prompt_text)
             ctx.budgets.spend_gen(share, 1)
 

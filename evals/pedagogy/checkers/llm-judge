@@ -121,7 +121,6 @@ def main() -> int:
                     [{"role": "user", "content": prompt}],
                     role_tag="judge",
                     temperature=cfg.sampling["judge_temperature"],
-                    max_tokens=cfg.sampling["judge_max_tokens"],
                 )
                 obj = parse_json_loose(raw)
                 scores = {d: int(obj["scores"][d]) for d in DIMS}

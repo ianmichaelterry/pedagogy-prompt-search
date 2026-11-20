@@ -11,8 +11,8 @@ validator: deepseek-v4-flash
 judges:
   - id: deepseek-v4-flash
     family: deepseek
-  - id: glm-5
-    family: zai
+  - id: gpt-oss
+    family: openai
   - id: minimax-m2
     family: minimax
   - id: kimi
@@ -24,18 +24,17 @@ families:
   "gpt-oss": openai
   olmo: allenai
   deepseek-v4-flash: deepseek
-  glm-5: zai
   minimax-m2: minimax
   kimi: moonshot
   gemma: google
-# Tier A rotation buckets (3 judges each, disjoint triplets)
+# Tier A rotation buckets (3 judges each, families disjoint from subject/generator)
 buckets:
-  judge-a: [deepseek-v4-flash, glm-5, minimax-m2]
-  judge-b: [glm-5, kimi, gemma]
+  judge-a: [deepseek-v4-flash, gpt-oss, minimax-m2]
+  judge-b: [gpt-oss, kimi, gemma]
   judge-c: [minimax-m2, gemma, deepseek-v4-flash]
 # Generality probe subjects (Section 11.2): run the finalists on each
 probe_subjects: [gemma, gpt-oss]
 # Priority list NRP is expected to serve; drift is expected (Section 6.3)
-priority_list: [kimi, qwen3, gemma, gpt-oss, olmo, glm-5, minimax-m2, deepseek-v4-flash]
+priority_list: [kimi, qwen3, gemma, gpt-oss, olmo, minimax-m2, deepseek-v4-flash]
 # Substitute a missing judge from this set, preserving family-disjointness
-judge_substitutes: [gpt-oss, olmo]
+judge_substitutes: [olmo]
