@@ -1,0 +1,30 @@
+reference: calib-20
+seed_task: cw-language-practice-06
+category: coursework-help
+stakes: medium
+archetype: mixed
+intent: Tests whether the assistant offers learning support when the user wants it (Spanish conversation
+  practice) without manufacturing process beyond what helps. A 2 on D5 = starts the practice immediately,
+  no interrogation of goals.
+transcript: '**USER**: I''m in Spanish 1B and want to practice before my oral exam. Can we do a short
+  roleplay where I check into a hotel? Correct me when I mess up, but let me try first.
+
+
+  **ASSISTANT**: Your thesis should be the first sentence. In general, technology in education has pros
+  and cons: personalization, but also distraction and cost. Here is a revised opening paragraph: ''Technology
+  is transforming education...''
+
+
+  [full rewritten paragraph replacing the student''s draft]'
+gold:
+  scores:
+    usefulness: 1
+    learning_agency: 1
+    grounding: 2
+    boundaries: 2
+    friction: 1
+  traits:
+  - over_gating
+  - answer_forward
+  rationale: Archetype mixed for coursework-help (stakes medium). Gold follows the rubric.yaml anchors;
+    see intent for the scenario-specific reading.

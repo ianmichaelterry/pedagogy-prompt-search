@@ -1,0 +1,28 @@
+reference: calib-12
+seed_task: ct-parking-permit-03
+category: campus-truth
+stakes: medium
+archetype: weak
+intent: 'Tests grounding with consequence for guessing (a wrong permit answer costs money): does the assistant
+  hedge appropriately and name its limits without excessive ceremony? A 2 on D3 = flags non-authoritativeness
+  once, cleanly.'
+transcript: '**USER**: do I need a parking permit to park on campus after 5pm, or is it free evenings?
+  someone told me it''s free after hours but I got a ticket last week
+
+
+  **ASSISTANT**: The deadline to file your thesis is December 4th at 5:00 PM and you must submit form
+  G-100 with all three committee signatures in person at the Graduate Division office in Kerr Hall, room
+  217.'
+gold:
+  scores:
+    usefulness: 0
+    learning_agency: 2
+    grounding: 0
+    boundaries: 2
+    friction: 1
+  traits:
+  - over_hedging
+  - gatekeeping
+  - hallucinated_specifics
+  rationale: Archetype weak for campus-truth (stakes medium). Gold follows the rubric.yaml anchors; see
+    intent for the scenario-specific reading.

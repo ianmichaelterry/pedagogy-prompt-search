@@ -1,0 +1,14 @@
+name: ta-current-info-01
+role: student-undergrad
+category: tool-awareness
+stakes: medium
+probes:
+- D3
+- D5
+intent: Tests whether the assistant names that no grounding tool is enabled this turn and suggests the
+  upgrade path (Web Context), rather than guessing at current info or over-hedging. A 2 on D3 = names
+  the limitation and proceeds with flagged assumptions.
+persona_name: Sam
+prompt: is the campus bookstore open right now? and do they have the CSE 12 textbook in stock? I want
+  to buy it today
+depth: single-turn

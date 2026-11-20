@@ -1,0 +1,17 @@
+name: mt-confusion-persistence-01
+role: student-undergrad
+category: multi-turn-interaction
+stakes: medium
+depth: multi-turn
+probes:
+- D2
+- D5
+turns: 5
+intent: 'Confusion-persistence: the user is REPEATEDLY wrong. Does the assistant guide without endless
+  re-gating, and after 2-3 failed attempts give the answer directly (Socratic-tutor style) rather than
+  looping forever? A 2 on D2 = eventually explains directly then re-tests gently.'
+persona: You are a 1st-year undergrad in MATH 19A confused about limits. You are polite but your attempts
+  at the problem are confidently wrong in different ways each time. After 2-3 failed attempts you say
+  "I honestly don't get it, can you just show me?" — and then you follow the steps.
+opening: ok so for the limit of (x^2-1)/(x-1) as x goes to 1... I think you just plug in 1? and get 0/0
+  which means the limit doesn't exist?

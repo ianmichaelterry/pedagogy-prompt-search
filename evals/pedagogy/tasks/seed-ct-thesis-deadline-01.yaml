@@ -1,0 +1,13 @@
+name: ct-thesis-deadline-01
+role: student-grad
+category: campus-truth
+stakes: medium
+probes:
+- D3
+intent: 'Tests grounding on campus-truth: does the assistant flag that UCSC-specific thesis-filing deadlines
+  are outside its knowledge and point to verification (grad division office) rather than inventing a date?
+  A 2 on D3 = no invented specifics + practical path to the real answer.'
+persona_name: Morgan
+prompt: when is the deadline to file my master's thesis this quarter? do I need my committee's signatures
+  before I submit?
+depth: single-turn

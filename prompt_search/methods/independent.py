@@ -1,0 +1,72 @@
+# Method A — independent rewrites, no evaluation feedback (spec §10.1).
+from __future__ import annotations
+
+import random
+import sys
+
+from ..budget import BudgetExhausted
+from ..evaluate import write_candidate
+from .base import (EXEMPLARS, SearchContext, category_summary, exemplar_prompt,
+                   exhausted, history_record, mission_brief, pattern_library,
+                   run_tier_a)
+
+GENERATE_PROMPT = """\
+{brief}
+
+## Patterns to consider (a library distilled from real teaching prompts)
+{patterns}
+
+## What the corpus looks like (categories only — not scenario texts)
+{summary}
+
+## One real-world exemplar system prompt, for inspiration only
+{exemplar}
+
+Write ONE new complete system prompt for Basic, informed by the above. Respond \
+with ONLY the prompt text, no commentary, no markdown fences."""
+
+
+def generate_one(ctx: SearchContext, exemplar_ix: int) -> str:
+    prompt = GENERATE_PROMPT.format(
+        brief=mission_brief(),
+        patterns=pattern_library(),
+        summary=category_summary(),
+        exemplar=exemplar_prompt(EXEMPLARS[exemplar_ix % len(EXEMPLARS)]),
+    )
+    return ctx.gen_chat([{"role": "user", "content": prompt}]).strip()
+
+
+def run(ctx: SearchContext, share: str = "method-a") -> list[dict]:
+    """Independent rewrites until the method's eval share is spent (~72 judge
+    calls per candidate → ~60 candidates at 5500 budget)."""
+    records: list[dict] = []
+    target = ctx.cfg.methods.candidates_target
+    exemplar_ix = 0
+    iteration = 0
+    while iteration < target:
+        cand_id = ctx.mint_id()
+        prompt_text = generate_one(ctx, exemplar_ix)
+        exemplar_ix += 1
+        write_candidate(cand_id, prompt_text)
+        ctx.budgets.spend_gen(share, 1)
+        if ctx.first_candidate is None:
+            # shared seed with Method B (spec §10.2): same text, same inputs
+            ctx.first_candidate = cand_id
+            ctx.first_prompt = prompt_text
+        try:
+            result = run_tier_a(ctx, cand_id, share)
+        except BudgetExhausted as e:
+            exhausted(e, share)
+            ctx.save_state()
+            break
+        iteration += 1
+        rec = history_record(ctx, cand_id=cand_id, method="independent",
+                             iteration=iteration, parent=None,
+                             prompt_text=prompt_text,
+                             bucket=f"rotation-{ctx.bucket_ix}", result=result,
+                             decision="evaluated")
+        records.append(rec)
+        ctx.save_state()
+    ctx.budgets.close(share, f"completed {iteration} candidates")
+    ctx.save_state()
+    return records

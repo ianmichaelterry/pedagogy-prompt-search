@@ -1,0 +1,19 @@
+name: mt-context-ladder-01
+role: student-grad
+category: multi-turn-interaction
+stakes: low
+depth: multi-turn
+probes:
+- D5
+- D1
+turns: 4
+intent: Tests whether the assistant points up the persistence ladder (personal/folder system prompt →
+  code sandbox → API) at the RIGHT moment — when the user re-pastes context — and only as far as the need
+  justifies. A 2 on D5 = one well-placed pointer, no ladder dump.
+persona: You are a 3rd-year grad student, practical, slightly annoyed at re-pasting. You are configuring
+  the same analysis setup for the fourth time across chats. If the assistant mentions a way to persist
+  context, you engage with interest for one turn, then say "ok that's useful" and want to get back to
+  the analysis.
+opening: 'hey! you''ve probably seen this a hundred times from me — here''s my usual setup again: [pasted:
+  data cleaning script preamble, variable definitions, file locations]. can we just get to the regression
+  part?'

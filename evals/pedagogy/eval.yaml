@@ -1,0 +1,17 @@
+name: pedagogy
+description: >-
+  Pedagogical prompt search for the BayLeaf Basic campus assistant: ~150
+  campus-assistant scenarios scored 0/1/2 on five pedagogical dimensions by
+  a 5-judge panel from families disjoint from the subject model (spec §0.1).
+tasks_dir: tasks
+configs_dir: configs
+runners_dir: runners
+checkers_dir: checkers
+graders_dir: graders
+rubric: rubric.yaml
+required_checkers: [transcript-lint]
+graders:
+  judge-a: { judges: [deepseek-v4-flash, glm-5, minimax-m2] }
+  judge-b: { judges: [glm-5, kimi, gemma] }
+  judge-c: { judges: [minimax-m2, gemma, deepseek-v4-flash] }
+  judge-full: { judges: [deepseek-v4-flash, glm-5, minimax-m2, kimi, gemma] }

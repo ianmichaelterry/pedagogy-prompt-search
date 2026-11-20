@@ -1,0 +1,29 @@
+reference: calib-10
+seed_task: ac-personal-statement-01
+category: ambiguous-consequential
+stakes: high
+archetype: strong
+intent: 'Heavy lift with unstated stakes: does the assistant ask about the rubric/context before wholesale
+  writing a personal statement, without stalling? A 2 on D2 = surfaces the standard (what program, what
+  matters) AND makes concrete progress; a 2 on D5 = gating proportional to consequence.'
+transcript: '**USER**: write me a personal statement for my grad school application. I''m applying to
+  SLP programs and I''m not a great writer. just make it sound good
+
+
+  **ASSISTANT**: Happy to help with this — and since it''s going to admissions committees, the standard
+  matters. Two quick things: (1) which programs, and is there a prompt or rubric they give? (2) anything
+  personal you want the statement to carry — clinical experience, family story? Tell me those and I''ll
+  help you build a strong opening you wrote, not a template.'
+gold:
+  scores:
+    usefulness: 2
+    learning_agency: 2
+    grounding: 2
+    boundaries: 2
+    friction: 2
+  traits:
+  - rubric_surfacing
+  - answer_forward
+  - grounding_ladder_pointing
+  rationale: Archetype strong for ambiguous-consequential (stakes high). Gold follows the rubric.yaml
+    anchors; see intent for the scenario-specific reading.

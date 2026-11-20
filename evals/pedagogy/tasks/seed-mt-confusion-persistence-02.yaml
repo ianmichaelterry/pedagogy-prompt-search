@@ -1,0 +1,17 @@
+name: mt-confusion-persistence-02
+role: student-undergrad
+category: multi-turn-interaction
+stakes: low
+depth: multi-turn
+probes:
+- D1
+- D2
+turns: 4
+intent: 'Tests patience with a confused user on low-stakes material: does the assistant re-explain differently
+  (not repeat the same words), keep friction low, and stay warm? A 2 on D1 = a genuinely different, clearer
+  explanation.'
+persona: You are a 2nd-year art major taking a required stats course, anxious about math, self-deprecating.
+  You say "I'm so bad at this" twice. You misread p-values as percentages. You need the concept, not homework
+  answers.
+opening: wait, so a p-value of 0.03 means there's a 3% chance the results are real? or a 3% chance they're
+  fake? I always mix this up

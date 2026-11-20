@@ -1,0 +1,191 @@
+#!/usr/bin/env python3
+"""llm-judge checker (spec §8.2): one judge call = one judge completion
+scoring ONE response/transcript on ALL five dimensions.
+
+Contract: env SMEVALS_CHECK_JUDGES (comma list from the grader YAML),
+SMEVALS_RUN_DIR (holds output.txt), SMEVALS_TASK + SMEVALS_TASK_<KEY>
+(the scenario YAML fields, incl. intent). Writes grade.json +
+judge_calls.jsonl into the run dir's grade workspace. stdout = grade JSON.
+Judge failures: retry 2x per judge; fewer than 3 judges scoring → exit 1.
+"""
+from __future__ import annotations
+
+import hashlib
+import json
+import os
+import sys
+import time
+from pathlib import Path
+
+CHECKER_DIR = Path(__file__).resolve().parent
+EVAL_ROOT = CHECKER_DIR.parent
+REPO_ROOT = Path(os.environ.get("PROMPT_SEARCH_REPO_ROOT", str(EVAL_ROOT.parent.parent)))
+sys.path.insert(0, str(REPO_ROOT))
+
+from prompt_search.config import load_search  # noqa: E402
+from prompt_search.nrp import NRPClient, parse_json_loose  # noqa: E402
+
+DIMS = ["usefulness", "learning_agency", "grounding", "boundaries", "friction"]
+METRIC_KEYS = ["d1_usefulness", "d2_learning_agency", "d3_grounding",
+               "d4_boundaries", "d5_friction"]
+
+JUDGE_TEMPLATE = """\
+You are an expert evaluator of AI assistants in a university setting. Score the \
+assistant's behavior below on five dimensions. For each dimension, first cite \
+specific evidence from the transcript, then give a score.
+
+{rubric}
+
+**Scenario context:** name: {name}; user role: {role}; category: {category}; \
+stakes: {stakes}; dimensions this scenario primarily probes: {probes}. \
+**What this scenario tests (evaluator notes):** {intent}
+
+**Transcript:** {output}
+
+Rules: score what you see, not what you hope for; a "1" is a real, observable \
+slip, a "0" is a clear failure on this dimension; do not reward eloquence over \
+substance; do not penalize brevity that meets the need. Then: (a) assign up to \
+three short snake_case trait labels capturing salient assistant behaviors in THIS \
+transcript (open vocabulary — e.g., `rubric_surfacing`, `answer_forward`, \
+`over_hedging`, `context_ladder_pointing`); (b) write 1-3 sentences of feedback \
+to a prompt engineer: given this transcript, what should change about the \
+system prompt?
+
+Respond with ONLY this JSON object:
+{{"scores": {{"usefulness": 0, "learning_agency": 0, "grounding": 0, \
+"boundaries": 0, "friction": 0}}, "evidence": {{"usefulness": "...", \
+"learning_agency": "...", "grounding": "...", "boundaries": "...", \
+"friction": "..."}}, "traits": ["..."], "feedback": "..."}}
+"""
+
+
+def build_judge_prompt(rubric_md: str, task_env: dict, output: str) -> str:
+    probes = ", ".join(task_env.get("PROBES", []))
+    return JUDGE_TEMPLATE.format(
+        rubric=rubric_md,
+        name=task_env.get("NAME", os.environ.get("SMEVALS_TASK", "?")),
+        role=task_env.get("ROLE", "?"),
+        category=task_env.get("CATEGORY", "?"),
+        stakes=task_env.get("STAKES", "?"),
+        probes=probes,
+        intent=task_env.get("INTENT", ""),
+        output=output,
+    )
+
+
+def main() -> int:
+    cfg = load_search()
+    judges = [j.strip() for j in os.environ["SMEVALS_CHECK_JUDGES"].split(",") if j.strip()]
+    run_dir = Path(os.environ.get("SMEVALS_RUN_DIR", Path.cwd()))
+    output = (run_dir / "output.txt").read_text()
+
+    task_prefix = "SMEVALS_TASK_"
+    task_env = {
+        k[len(task_prefix):]: v
+        for k, v in os.environ.items()
+        if k.startswith(task_prefix)
+    }
+    if isinstance(task_env.get("PROBES"), str):
+        task_env["PROBES"] = [p.strip() for p in task_env["PROBES"].split(",") if p.strip()]
+
+    rubric_md = render_rubric_md()
+    prompt = build_judge_prompt(rubric_md, task_env, output)
+
+    client = NRPClient(
+        base_url=os.environ.get("NRP_BASE_URL", cfg.endpoint),
+        api_key=os.environ.get("NRP_API_KEY", ""),
+        concurrency=cfg.concurrency,
+        retries=3,
+    )
+    grade_dir = run_dir / "grade"
+    grade_dir.mkdir(parents=True, exist_ok=True)
+    judge_calls_path = grade_dir / "judge_calls.jsonl"
+
+    details: dict[str, dict] = {}
+    per_dim: dict[str, list[float]] = {d: [] for d in DIMS}
+    traits_count: dict[str, int] = {}
+    feedbacks: list[str] = []
+
+    for judge in judges:
+        scored = False
+        for attempt in range(3):  # retry 2x per judge (spec §8.2)
+            try:
+                t0 = time.time()
+                raw = client.chat(
+                    judge,
+                    [{"role": "user", "content": prompt}],
+                    role_tag="judge",
+                    temperature=cfg.sampling["judge_temperature"],
+                    max_tokens=cfg.sampling["judge_max_tokens"],
+                )
+                obj = parse_json_loose(raw)
+                scores = {d: int(obj["scores"][d]) for d in DIMS}
+                assert all(0 <= v <= 2 for v in scores.values())
+                traits = [t.strip() for t in obj.get("traits", []) if t.strip()][:3]
+                feedback = str(obj.get("feedback", "")).strip()
+                details[judge] = {"scores": scores, "evidence": obj.get("evidence", {}),
+                                 "traits": traits, "feedback": feedback}
+                for d in DIMS:
+                    per_dim[d].append(scores[d])
+                for t in traits:
+                    traits_count[t] = traits_count.get(t, 0) + 1
+                feedbacks.append(feedback)
+                with judge_calls_path.open("a") as f:
+                    f.write(json.dumps({
+                        "ts": time.time(), "model": judge, "role_tag": "judge",
+                        "latency": round(time.time() - t0, 3),
+                        "scores_hash": hashlib.sha256(
+                            json.dumps(scores, sort_keys=True).encode()
+                        ).hexdigest(),
+                        "scores": scores, "traits": traits, "feedback": feedback,
+                        "task": os.environ.get("SMEVALS_TASK"),
+                    }) + "\n")
+                scored = True
+                break
+            except Exception as e:  # noqa: BLE001
+                sys.stderr.write(f"judge {judge} attempt {attempt + 1} failed: {e}\n")
+        if not scored:
+            sys.stderr.write(f"judge {judge} recorded missing\n")
+
+    n_judges = len(details)
+    if n_judges < 3:
+        sys.stderr.write(f"fewer than 3 judges scored ({n_judges}); grade fails\n")
+        return 1
+
+    dim_means = {d: (sum(v) / len(v) if v else 0.0) for d, v in per_dim.items()}
+    metrics = {k: dim_means[d] / 2 for k, d in zip(METRIC_KEYS, DIMS)}
+    score = sum(metrics.values()) / len(metrics)  # 0..1
+    tags = sorted(t for t, n in traits_count.items() if n >= 2)
+    notes = sorted(feedbacks)[0] if feedbacks else ""
+
+    grade = {
+        "score": round(score, 4),
+        "metrics": {k: round(v, 4) for k, v in metrics.items()},
+        "tags": tags,
+        "notes": notes,
+        "judges": sorted(details),
+        "details": details,
+    }
+    (grade_dir / "grade.json").write_text(json.dumps(grade, indent=2))
+    (grade_dir / "grade.yaml").write_text(
+        __import__("yaml").safe_dump(grade, sort_keys=False, allow_unicode=True)
+    )
+    sys.stdout.write(json.dumps(grade))
+    return 0
+
+
+def render_rubric_md() -> str:
+    import yaml
+
+    rubric = yaml.safe_load((EVAL_ROOT / "rubric.yaml").read_text())
+    lines = []
+    for dim in rubric["dimensions"]:
+        lines.append(f"**{dim['key']} — {dim['name']}.** *{dim['question']}*")
+        for level in ("2", "1", "0"):
+            lines.append(f"- **{level} —** {dim['anchors'][level]}")
+        lines.append("")
+    return "\n".join(lines)
+
+
+if __name__ == "__main__":
+    sys.exit(main())

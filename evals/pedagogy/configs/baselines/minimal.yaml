@@ -1,0 +1,4 @@
+name: minimal
+runner: ../../runners/run-llm
+model: qwen3
+system_prompt_file: prompts/baselines/minimal.md

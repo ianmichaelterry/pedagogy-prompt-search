@@ -1,0 +1,4 @@
+name: basic-v1.4
+runner: ../../runners/run-llm
+model: qwen3
+system_prompt_file: prompts/baselines/basic-v1.4.md

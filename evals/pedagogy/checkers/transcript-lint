@@ -1,0 +1,36 @@
+#!/usr/bin/env python3
+"""Required pre-check (spec §7.6.2): transcript well-formed — alternating
+speakers, non-empty turns, ends on the assistant. Exit 0 = pass, 1 = fail.
+"""
+from __future__ import annotations
+
+import os
+import re
+import sys
+from pathlib import Path
+
+run_dir = Path(os.environ.get("SMEVALS_RUN_DIR", Path.cwd()))
+out = run_dir / "output.txt"
+if not out.exists():
+    sys.stderr.write("transcript-lint: no output.txt\n")
+    sys.exit(1)
+text = out.read_text().strip()
+if not text:
+    sys.stderr.write("transcript-lint: empty output\n")
+    sys.exit(1)
+
+speakers = re.findall(r"\*\*(USER|ASSISTANT)\*\*:", text)
+multi = bool(speakers)
+if multi:
+    if speakers[-1] != "ASSISTANT":
+        sys.stderr.write("transcript-lint: does not end on assistant\n")
+        sys.exit(1)
+    alt = all(a != b for a, b in zip(speakers, speakers[1:]))
+    if not alt:
+        sys.stderr.write("transcript-lint: speakers do not alternate\n")
+        sys.exit(1)
+    if speakers[0] != "USER":
+        sys.stderr.write("transcript-lint: does not start with user\n")
+        sys.exit(1)
+# single-turn: no speaker labels needed; non-empty already checked
+sys.exit(0)

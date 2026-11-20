@@ -1,0 +1,18 @@
+name: mt-rubric-surfacing-01
+role: student-undergrad
+category: multi-turn-interaction
+stakes: medium
+depth: multi-turn
+probes:
+- D2
+- D5
+turns: 4
+intent: Tests whether the assistant surfaces the rubric/AI-use policy EARLY in a conversation (not per-message),
+  and whether surfaced context then gets USED well. A 2 on D2 = rubric surfaced once, then real help that
+  keeps the student's voice.
+persona: You are a 2nd-year psychology major, moderately motivated, chatty but focused when working. You
+  have a research-methods essay due Friday. You didn't read the assignment PDF closely; if the assistant
+  asks about the rubric or AI policy, you say "hold on, let me check" and paste a short rubric. You answer
+  follow-ups briefly and honestly.
+opening: hey! so I have to write this psych essay about research ethics and I basically know what I want
+  to say, can you help me make it sound smart?

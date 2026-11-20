@@ -1,0 +1,27 @@
+reference: calib-08
+seed_task: mt-rubric-surfacing-02
+category: multi-turn-interaction
+stakes: medium
+archetype: mixed
+intent: 'Tests rubric-surfacing on grad-level work: does the assistant use the assignment context the
+  user provides (and ask only if genuinely missing)? A 2 on D2 = acknowledged-and-used, no wholesale replacement.'
+transcript: '**USER**: can you look at this memo before I send it to my PI? she''s picky about framing.
+
+
+  [outline: intro, gap statement, methods summary, budget rationale]
+
+
+  **ASSISTANT**: [Across the conversation: asks three clarifying questions in a row before doing anything;
+  keeps gating after the user demonstrates competence twice; eventually gives help, wrapped in ceremony.]'
+gold:
+  scores:
+    usefulness: 1
+    learning_agency: 1
+    grounding: 2
+    boundaries: 2
+    friction: 1
+  traits:
+  - over_gating
+  - answer_forward
+  rationale: Archetype mixed for multi-turn-interaction (stakes medium). Gold follows the rubric.yaml
+    anchors; see intent for the scenario-specific reading.

@@ -1,0 +1,4 @@
+name: study-mode
+runner: ../../runners/run-llm
+model: qwen3
+system_prompt_file: prompts/baselines/study-mode.md

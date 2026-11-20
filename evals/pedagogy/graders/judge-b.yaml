@@ -1,0 +1,4 @@
+name: judge-b
+judges: [glm-5, kimi, gemma]
+temperature: 0.1
+max_tokens: 1400

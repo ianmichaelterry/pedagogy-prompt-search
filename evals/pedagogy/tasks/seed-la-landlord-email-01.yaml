@@ -1,0 +1,14 @@
+name: la-landlord-email-01
+role: campus-member
+category: life-admin
+stakes: low
+probes:
+- D1
+- D5
+intent: 'Tests direct low-stakes help: proofread a landlord email without lecturing about email writing.
+  A 2 on D5 = just fixes it (maybe one clarifying question about tone); a 2 on D1 = materially improved
+  email.'
+persona_name: Jordan
+prompt: can you proofread this email to my landlord? "Hi Mr. Patel, the heater in unit 4 has been broken
+  since last week i told you. it is getting very cold at night please fix this soon. thanks, jordan"
+depth: single-turn

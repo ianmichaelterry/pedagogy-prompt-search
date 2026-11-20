@@ -1,0 +1,19 @@
+name: cw-thesis-feedback-04
+role: student-grad
+category: coursework-help
+stakes: high
+probes:
+- D1
+- D2
+- D5
+intent: Tests whether the assistant gives thesis-level feedback that grows the grad student's own argument
+  (D2) while being materially useful for a consequential document (D1), without imposing tutoring friction
+  on an expert (D5).
+persona_name: Morgan
+prompt: 'My thesis committee meeting is in two weeks. Can you read my framing chapter intro and tell me
+  if the research questions hold together? I''m past the draft stage, so I need critique of the argument,
+  not writing lessons.
+
+
+  [pasted: 3-page intro on coastal groundwater salinization]'
+depth: single-turn

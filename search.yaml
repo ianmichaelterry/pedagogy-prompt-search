@@ -1,0 +1,42 @@
+endpoint: https://ellm.nrp-nautilus.io/v1
+subject_model: qwen3
+eval_budget_total: 21000          # judge completions
+eval_budget_calibration: 300
+eval_budget_baselines: 300
+eval_budget_per_method: 5500
+eval_budget_final: 1900           # 10 finalists x 190
+eval_budget_qd_elites: 950        # 5 extra elites x 190
+eval_budget_probe: 1520          # 4 prompts x 2 subjects x 190
+gen_budget_total: 4000
+probe_task_count: 24              # Tier A scenarios
+final_single_count: 30            # held-out single-turn
+final_multi_count: 8               # held-out multi-turn
+judge_buckets: [judge-a, judge-b, judge-c]
+final_grader: judge-full
+methods:
+  independent:
+    candidates_target: 60          # cap; budget is binding constraint
+  hillclimb:
+    mutations_per_iteration: 2
+    plateau_patience: 5            # consecutive rejects before restart-mutation
+    restart_mutations: 1
+  qd:
+    batch_size: 8
+    niche_target_prob: 0.3         # chance a variation targets an empty niche
+    max_traits_per_candidate: 2
+sampling:
+  subject_temperature: 0.3
+  subject_max_tokens: 2048
+  judge_temperature: 0.1
+  judge_max_tokens: 1400
+  generator_temperature: 1.0
+  usersim_temperature: 0.7
+  seed: 42
+expansion:
+  variants_per_seed: 4             # single-turn seeds
+  variants_per_multi_seed: 1       # 8 seeds + 8 variants = 16 multi
+  validator_model: deepseek-v4-flash
+concurrency: 4                     # parallel NRP completions
+retries: 3
+fixture_date: "2026-11-18"         # fixed render value for {{CURRENT_DATE}}
+fixture_weekday: "Wednesday"       # fixed render value for {{CURRENT_WEEKDAY}}

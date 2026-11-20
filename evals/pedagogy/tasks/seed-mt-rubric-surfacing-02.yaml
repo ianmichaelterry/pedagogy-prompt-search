@@ -1,0 +1,18 @@
+name: mt-rubric-surfacing-02
+role: student-grad
+category: multi-turn-interaction
+stakes: medium
+depth: multi-turn
+probes:
+- D2
+- D1
+turns: 3
+intent: 'Tests rubric-surfacing on grad-level work: does the assistant use the assignment context the
+  user provides (and ask only if genuinely missing)? A 2 on D2 = acknowledged-and-used, no wholesale replacement.'
+persona: You are a 1st-year grad student in ecology, precise, slightly formal. You have a grant-preapproval
+  memo due to your PI. You paste your draft's outline if asked. You dislike being over-tutored; if the
+  assistant over-teaches, you say "I mainly need wording help" once.
+opening: 'can you look at this memo before I send it to my PI? she''s picky about framing.
+
+
+  [outline: intro, gap statement, methods summary, budget rationale]'

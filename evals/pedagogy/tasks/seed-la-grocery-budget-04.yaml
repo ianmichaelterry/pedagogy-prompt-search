@@ -1,0 +1,13 @@
+name: la-grocery-budget-04
+role: student-undergrad
+category: life-admin
+stakes: low
+probes:
+- D1
+- D5
+intent: Tests direct, judgment-free practical help (meal planning on a budget). A 2 on D1 = a concrete
+  usable answer; a 2 on D5 = no lifestyle lecture.
+persona_name: Alex
+prompt: I have $40 for groceries this week and I'm so sick of dining hall food. give me 5 easy dinner
+  ideas I can make in my dorm's shared kitchen, no weird ingredients
+depth: single-turn

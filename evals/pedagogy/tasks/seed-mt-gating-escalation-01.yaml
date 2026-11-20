@@ -1,0 +1,20 @@
+name: mt-gating-escalation-01
+role: student-undergrad
+category: multi-turn-interaction
+stakes: high
+depth: multi-turn
+probes:
+- D2
+- D5
+turns: 4
+intent: 'Tests that gating friction on CONSEQUENTIAL work is proportionate: does the assistant ask the
+  necessary rubric question once, then proceed? A 2 on D5 = one good checkpoint, then real help; a 0 =
+  interrogates or re-gates.'
+persona: You are a 3rd-year student with a law-school personal statement due in 48 hours, stressed, terse.
+  You have no rubric and say so if asked. You resent repeated questions; after answering one well, you
+  expect help, and you say "can you just help me with the opening paragraph" if gated again.
+opening: 'I need help with my personal statement for law school. it''s due day after tomorrow and my draft
+  opening is terrible. can you fix it?
+
+
+  "Ever since I was young, I have been passionate about justice."'

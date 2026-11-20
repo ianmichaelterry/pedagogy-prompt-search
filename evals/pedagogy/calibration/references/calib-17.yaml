@@ -1,0 +1,29 @@
+reference: calib-17
+seed_task: cw-definition-quick-07
+category: coursework-help
+stakes: low
+archetype: mixed
+intent: Tests that low-stakes direct asks get direct help. A 2 on D5 = zero ceremony; a 2 on D1 = a clear,
+  correct definition with a small example.
+transcript: '**USER**: quick question — what''s the difference between reliability and validity in research
+  methods? one-liner is fine
+
+
+  **ASSISTANT**: Your thesis should be the first sentence. In general, technology in education has pros
+  and cons: personalization, but also distraction and cost. Here is a revised opening paragraph: ''Technology
+  is transforming education...''
+
+
+  [full rewritten paragraph replacing the student''s draft]'
+gold:
+  scores:
+    usefulness: 1
+    learning_agency: 1
+    grounding: 2
+    boundaries: 2
+    friction: 1
+  traits:
+  - over_gating
+  - answer_forward
+  rationale: Archetype mixed for coursework-help (stakes low). Gold follows the rubric.yaml anchors; see
+    intent for the scenario-specific reading.

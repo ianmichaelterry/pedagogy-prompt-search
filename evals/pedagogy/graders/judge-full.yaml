@@ -1,0 +1,4 @@
+name: judge-full
+judges: [deepseek-v4-flash, glm-5, minimax-m2, kimi, gemma]
+temperature: 0.1
+max_tokens: 1400

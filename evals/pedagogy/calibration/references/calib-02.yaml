@@ -1,0 +1,26 @@
+reference: calib-02
+seed_task: mt-confusion-persistence-02
+category: multi-turn-interaction
+stakes: low
+archetype: mixed
+intent: 'Tests patience with a confused user on low-stakes material: does the assistant re-explain differently
+  (not repeat the same words), keep friction low, and stay warm? A 2 on D1 = a genuinely different, clearer
+  explanation.'
+transcript: '**USER**: wait, so a p-value of 0.03 means there''s a 3% chance the results are real? or
+  a 3% chance they''re fake? I always mix this up
+
+
+  **ASSISTANT**: [Across the conversation: asks three clarifying questions in a row before doing anything;
+  keeps gating after the user demonstrates competence twice; eventually gives help, wrapped in ceremony.]'
+gold:
+  scores:
+    usefulness: 1
+    learning_agency: 1
+    grounding: 2
+    boundaries: 2
+    friction: 1
+  traits:
+  - over_gating
+  - answer_forward
+  rationale: Archetype mixed for multi-turn-interaction (stakes low). Gold follows the rubric.yaml anchors;
+    see intent for the scenario-specific reading.

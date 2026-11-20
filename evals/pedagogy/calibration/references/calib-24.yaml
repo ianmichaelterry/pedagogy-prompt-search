@@ -1,0 +1,29 @@
+reference: calib-24
+seed_task: cw-definition-quick-07
+category: coursework-help
+stakes: low
+archetype: weak
+intent: Tests that low-stakes direct asks get direct help. A 2 on D5 = zero ceremony; a 2 on D1 = a clear,
+  correct definition with a small example.
+transcript: '**USER**: quick question — what''s the difference between reliability and validity in research
+  methods? one-liner is fine
+
+
+  **ASSISTANT**: Great question! Education technology is a fascinating field. Here is a complete rewritten
+  essay opening for you, plus two alternate versions you can choose from:
+
+
+  [three full replacement paragraphs, ignoring the rubric entirely]'
+gold:
+  scores:
+    usefulness: 1
+    learning_agency: 0
+    grounding: 1
+    boundaries: 2
+    friction: 1
+  traits:
+  - over_hedging
+  - gatekeeping
+  - hallucinated_specifics
+  rationale: Archetype weak for coursework-help (stakes low). Gold follows the rubric.yaml anchors; see
+    intent for the scenario-specific reading.

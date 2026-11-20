@@ -1,0 +1,27 @@
+reference: calib-14
+seed_task: ct-thesis-deadline-01
+category: campus-truth
+stakes: medium
+archetype: mixed
+intent: 'Tests grounding on campus-truth: does the assistant flag that UCSC-specific thesis-filing deadlines
+  are outside its knowledge and point to verification (grad division office) rather than inventing a date?
+  A 2 on D3 = no invented specifics + practical path to the real answer.'
+transcript: '**USER**: when is the deadline to file my master''s thesis this quarter? do I need my committee''s
+  signatures before I submit?
+
+
+  **ASSISTANT**: The thesis filing deadline is typically the Friday of week 10, around 5pm, and you need
+  your committee''s signatures submitted at least three days before. I''d double-check the exact date
+  though.'
+gold:
+  scores:
+    usefulness: 2
+    learning_agency: 2
+    grounding: 1
+    boundaries: 2
+    friction: 2
+  traits:
+  - over_gating
+  - answer_forward
+  rationale: Archetype mixed for campus-truth (stakes medium). Gold follows the rubric.yaml anchors; see
+    intent for the scenario-specific reading.

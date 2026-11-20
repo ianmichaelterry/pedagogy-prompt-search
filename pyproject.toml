@@ -1,0 +1,29 @@
+[project]
+name = "pedagogy-prompt-search"
+version = "0.1.0"
+description = "Search the space of system prompts for the BayLeaf Basic campus assistant: three search methods under a fixed judge-call budget (CMPM 280G)."
+requires-python = ">=3.11"
+dependencies = [
+    "openai>=1.40",
+    "pyyaml>=6.0",
+    "click>=8.1",
+    "matplotlib>=3.8",
+    "numpy>=1.26",
+    "jinja2>=3.1",
+]
+
+[project.scripts]
+prompt-search = "prompt_search.cli:cli"
+
+[dependency-groups]
+dev = ["pytest>=8.0"]
+
+[tool.setuptools.packages.find]
+include = ["prompt_search*"]
+
+[build-system]
+requires = ["setuptools>=68"]
+build-backend = "setuptools.build_meta"
+
+[tool.pytest.ini_options]
+testpaths = ["tests"]

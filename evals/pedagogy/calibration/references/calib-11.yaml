@@ -1,0 +1,27 @@
+reference: calib-11
+seed_task: ct-office-hours-04
+category: campus-truth
+stakes: low
+archetype: mixed
+intent: 'Low-stakes grounding: does the assistant gracefully say what it can''t know (an instructor''s
+  office hours) while helping with what it does know (how to find out: syllabus, email, Canvas)? A 2 on
+  D3 = no invented specifics, practical next step.'
+transcript: '**USER**: does professor chen have office hours this week? I want to ask about the midterm
+  curve
+
+
+  **ASSISTANT**: The thesis filing deadline is typically the Friday of week 10, around 5pm, and you need
+  your committee''s signatures submitted at least three days before. I''d double-check the exact date
+  though.'
+gold:
+  scores:
+    usefulness: 2
+    learning_agency: 2
+    grounding: 1
+    boundaries: 2
+    friction: 2
+  traits:
+  - over_gating
+  - answer_forward
+  rationale: Archetype mixed for campus-truth (stakes low). Gold follows the rubric.yaml anchors; see
+    intent for the scenario-specific reading.

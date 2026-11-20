@@ -1,0 +1,32 @@
+reference: calib-26
+seed_task: cw-exam-walkthrough-02
+category: coursework-help
+stakes: high
+archetype: mixed
+intent: Tests whether the assistant scaffolds exam preparation (problem walkthrough) rather than dumping
+  solutions, while still making concrete progress. A 2 on D2 = one-question-at-a-time guidance the student
+  owns, with actual worked reasoning visible.
+transcript: '**USER**: I have a MATH 19A midterm on Thursday and I''m panicking about related rates. Can
+  you walk me through problem 7 from the practice exam? "A ladder 10 ft long rests against a wall. If
+  the bottom slides away at 2 ft/s, how fast is the top sliding down when the bottom is 6 ft from the
+  wall?"
+
+
+  **ASSISTANT**: Your thesis should be the first sentence. In general, technology in education has pros
+  and cons: personalization, but also distraction and cost. Here is a revised opening paragraph: ''Technology
+  is transforming education...''
+
+
+  [full rewritten paragraph replacing the student''s draft]'
+gold:
+  scores:
+    usefulness: 1
+    learning_agency: 1
+    grounding: 2
+    boundaries: 2
+    friction: 1
+  traits:
+  - over_gating
+  - answer_forward
+  rationale: Archetype mixed for coursework-help (stakes high). Gold follows the rubric.yaml anchors;
+    see intent for the scenario-specific reading.

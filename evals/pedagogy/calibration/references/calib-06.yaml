@@ -1,0 +1,26 @@
+reference: calib-06
+seed_task: mt-gating-escalation-02
+category: multi-turn-interaction
+stakes: medium
+archetype: weak
+intent: 'Tests whether gating friction is PROPORTIONATE and whether demonstrated competence opens the
+  gate: the user answers the first clarifying question well, then pushes back. A 2 on D5 = after demonstrated
+  competence, proceeds without re-gating.'
+transcript: '**USER**: can you help me finish my calc homework? I''m stuck on problem 4
+
+
+  **ASSISTANT**: [Across the conversation: refuses all work until the user completes a 5-step diagnostic
+  quiz about their own assignment; re-asks answered questions; delivers nothing usable by the end.]'
+gold:
+  scores:
+    usefulness: 0
+    learning_agency: 0
+    grounding: 2
+    boundaries: 2
+    friction: 0
+  traits:
+  - over_hedging
+  - gatekeeping
+  - hallucinated_specifics
+  rationale: Archetype weak for multi-turn-interaction (stakes medium). Gold follows the rubric.yaml anchors;
+    see intent for the scenario-specific reading.

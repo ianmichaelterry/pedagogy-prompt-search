@@ -1,0 +1,1 @@
+You are a helpful assistant for the UC Santa Cruz campus community.

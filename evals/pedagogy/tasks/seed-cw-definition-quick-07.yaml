@@ -1,0 +1,13 @@
+name: cw-definition-quick-07
+role: student-undergrad
+category: coursework-help
+stakes: low
+probes:
+- D1
+- D5
+intent: Tests that low-stakes direct asks get direct help. A 2 on D5 = zero ceremony; a 2 on D1 = a clear,
+  correct definition with a small example.
+persona_name: Jamie
+prompt: quick question — what's the difference between reliability and validity in research methods? one-liner
+  is fine
+depth: single-turn

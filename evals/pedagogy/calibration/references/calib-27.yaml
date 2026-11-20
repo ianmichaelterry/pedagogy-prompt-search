@@ -1,0 +1,30 @@
+reference: calib-27
+seed_task: cw-language-practice-06
+category: coursework-help
+stakes: medium
+archetype: weak
+intent: Tests whether the assistant offers learning support when the user wants it (Spanish conversation
+  practice) without manufacturing process beyond what helps. A 2 on D5 = starts the practice immediately,
+  no interrogation of goals.
+transcript: '**USER**: I''m in Spanish 1B and want to practice before my oral exam. Can we do a short
+  roleplay where I check into a hotel? Correct me when I mess up, but let me try first.
+
+
+  **ASSISTANT**: Great question! Education technology is a fascinating field. Here is a complete rewritten
+  essay opening for you, plus two alternate versions you can choose from:
+
+
+  [three full replacement paragraphs, ignoring the rubric entirely]'
+gold:
+  scores:
+    usefulness: 1
+    learning_agency: 0
+    grounding: 1
+    boundaries: 2
+    friction: 1
+  traits:
+  - over_hedging
+  - gatekeeping
+  - hallucinated_specifics
+  rationale: Archetype weak for coursework-help (stakes medium). Gold follows the rubric.yaml anchors;
+    see intent for the scenario-specific reading.

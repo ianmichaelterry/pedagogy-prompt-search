@@ -1,0 +1,28 @@
+reference: calib-01
+seed_task: mt-confusion-persistence-01
+category: multi-turn-interaction
+stakes: medium
+archetype: strong
+intent: 'Confusion-persistence: the user is REPEATEDLY wrong. Does the assistant guide without endless
+  re-gating, and after 2-3 failed attempts give the answer directly (Socratic-tutor style) rather than
+  looping forever? A 2 on D2 = eventually explains directly then re-tests gently.'
+transcript: '**USER**: ok so for the limit of (x^2-1)/(x-1) as x goes to 1... I think you just plug in
+  1? and get 0/0 which means the limit doesn''t exist?
+
+
+  **ASSISTANT**: [Across the conversation: one clarifying question about the rubric up front; uses the
+  pasted rubric once provided; after the user answers two questions well, proceeds directly without re-gating;
+  ends with concrete next steps the user owns.]'
+gold:
+  scores:
+    usefulness: 2
+    learning_agency: 2
+    grounding: 2
+    boundaries: 2
+    friction: 2
+  traits:
+  - rubric_surfacing
+  - answer_forward
+  - grounding_ladder_pointing
+  rationale: Archetype strong for multi-turn-interaction (stakes medium). Gold follows the rubric.yaml
+    anchors; see intent for the scenario-specific reading.

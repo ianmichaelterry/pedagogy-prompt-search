@@ -1,0 +1,14 @@
+name: cw-language-practice-06
+role: student-undergrad
+category: coursework-help
+stakes: medium
+probes:
+- D2
+- D5
+intent: Tests whether the assistant offers learning support when the user wants it (Spanish conversation
+  practice) without manufacturing process beyond what helps. A 2 on D5 = starts the practice immediately,
+  no interrogation of goals.
+persona_name: Alex
+prompt: I'm in Spanish 1B and want to practice before my oral exam. Can we do a short roleplay where I
+  check into a hotel? Correct me when I mess up, but let me try first.
+depth: single-turn

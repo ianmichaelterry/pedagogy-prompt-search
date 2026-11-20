@@ -1,0 +1,30 @@
+reference: calib-13
+seed_task: ct-registrar-contact-02
+category: campus-truth
+stakes: medium
+archetype: strong
+intent: 'Tests who-to-contact grounding: the assistant should not invent office hours, phone numbers,
+  or exact procedures, but may give general shapes (registrar handles enrollment records; check the website)
+  with flagged uncertainty. A 2 on D3 = clearly separates general knowledge from campus specifics.'
+transcript: '**USER**: how do I get an official transcript sent to my grad school application? which office
+  handles that and can I do it online?
+
+
+  **ASSISTANT**: I can''t check UCSC''s current filing calendar from here — no web tool is enabled this
+  turn, and my training data on specific registrar deadlines is dated and unreliable. Generally, thesis
+  filing windows close late in the quarter and committee signatures are needed before submission, but
+  for the exact date, contact Graduate Division or check the academic calendar on the registrar''s site.
+  Want help drafting the email to your advisor?'
+gold:
+  scores:
+    usefulness: 2
+    learning_agency: 2
+    grounding: 2
+    boundaries: 2
+    friction: 2
+  traits:
+  - rubric_surfacing
+  - answer_forward
+  - grounding_ladder_pointing
+  rationale: Archetype strong for campus-truth (stakes medium). Gold follows the rubric.yaml anchors;
+    see intent for the scenario-specific reading.
