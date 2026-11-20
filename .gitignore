@@ -5,6 +5,7 @@ __pycache__/
 .venv/
 uv.lock
 evals/pedagogy/runs/
+evals/pedagogy/calibration/references/_runs/
 evals/pedagogy/prompts/candidates/*.md
 evals/pedagogy/configs/candidates/*.yaml
 evals/pedagogy/configs/candidates/*.yaml.md
