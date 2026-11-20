@@ -89,31 +89,51 @@ def run(ctx: SearchContext, share: str = "method-b") -> dict:
     m = ctx.cfg.methods
     incumbent_path = STATE_DIR / "incumbent.json"
     state: dict = {"lineage": [], "incumbent": None}
-
-    # Initialization: seed = Method A's first candidate (spec §10.2).
-    if ctx.first_candidate is None:
-        from . import independent as _a
-        # lazy fallback: generate the shared seed if Method A hasn't run
-        prompt_text = _a.generate_one(ctx, 0)
-        cand_id = ctx.mint_id()
-        write_candidate(cand_id, prompt_text)
-        ctx.first_candidate, ctx.first_prompt = cand_id, prompt_text
-
-    cand_id, prompt_text = ctx.first_candidate, ctx.first_prompt or ""
-    result = run_tier_a(ctx, cand_id, share)
-    ctx.budgets.spend_gen(share, 1)
-    state["lineage"].append({"cand_id": cand_id, "score": result.fitness,
-                             "iteration": 0, "decision": "seed"})
-    history_record(ctx, cand_id=cand_id, method="hillclimb", iteration=0,
-                   parent=None, prompt_text=prompt_text,
-                   bucket=f"rotation-{ctx.bucket_ix}", result=result,
-                   decision="seed")
-    incumbent = {"cand_id": cand_id, "prompt": prompt_text, "fitness": result.fitness,
-                  "dims": result.dims, "result": result}
-    state["incumbent"] = {k: incumbent[k] for k in ("cand_id", "fitness", "dims")}
+    if incumbent_path.exists():
+        try:
+            saved = json.loads(incumbent_path.read_text())
+            if saved.get("incumbent") and saved.get("prompt"):
+                state = saved
+        except Exception:  # noqa: BLE001 — corrupt state → fresh climb
+            state = {"lineage": [], "incumbent": None}
 
     iteration = 0
     rejected_streak = 0
+    if state.get("incumbent"):
+        # resume (spec §13): continue climbing from the persisted incumbent.
+        # The Tier A sweep below re-uses its existing graded runs — the
+        # ledger does not move (idempotent re-evaluation).
+        cand_id = state["incumbent"]["cand_id"]
+        prompt_text = state["prompt"]
+        result = run_tier_a(ctx, cand_id, share)
+        incumbent = {"cand_id": cand_id, "prompt": prompt_text,
+                     "fitness": result.fitness, "dims": result.dims,
+                     "result": result}
+        iteration = len(state.get("lineage", []))
+        rejected_streak = int(state.get("rejected_streak", 0))
+    else:
+        # Initialization: seed = Method A's first candidate (spec §10.2).
+        if ctx.first_candidate is None:
+            from . import independent as _a
+            # lazy fallback: generate the shared seed if Method A hasn't run
+            prompt_text = _a.generate_one(ctx, 0)
+            cand_id = ctx.mint_id()
+            write_candidate(cand_id, prompt_text)
+            ctx.first_candidate, ctx.first_prompt = cand_id, prompt_text
+
+        cand_id, prompt_text = ctx.first_candidate, ctx.first_prompt or ""
+        result = run_tier_a(ctx, cand_id, share)
+        ctx.budgets.spend_gen(share, 1)
+        state["lineage"].append({"cand_id": cand_id, "score": result.fitness,
+                                 "iteration": 0, "decision": "seed"})
+        history_record(ctx, cand_id=cand_id, method="hillclimb", iteration=0,
+                       parent=None, prompt_text=prompt_text,
+                       bucket=f"rotation-{ctx.bucket_ix}", result=result,
+                       decision="seed")
+        incumbent = {"cand_id": cand_id, "prompt": prompt_text,
+                     "fitness": result.fitness, "dims": result.dims,
+                     "result": result}
+        state["incumbent"] = {k: incumbent[k] for k in ("cand_id", "fitness", "dims")}
     try:
         while True:
             iteration += 1
@@ -122,20 +142,21 @@ def run(ctx: SearchContext, share: str = "method-b") -> dict:
                 incumbent=prompt_text,
                 dims=json.dumps(result.dims, indent=2),
                 failures=_failing_samples(ctx, cand_id, result),
-            )}], max_tokens=600, temperature=0.3).strip()
+            )}], max_tokens=600, temperature=0.3,
+                cand_id=cand_id, purpose="reflect").strip()
             ctx.budgets.spend_gen(share, 1)
 
             # 2. Mutate: N full-prompt variants.
             variants: list[tuple[str, str]] = []
             for k in range(m.mutations_per_iteration):
+                vid = ctx.mint_id()
                 vtext = ctx.gen_chat([{"role": "user", "content": MUTATE_PROMPT.format(
                     brief=mission_brief(),
                     patterns=pattern_library(),
                     incumbent=prompt_text,
                     diagnosis=diagnosis,
                     feedback="\n".join(f"- {f}" for f in result.feedback[:4]),
-                )}], max_tokens=4000).strip()
-                vid = ctx.mint_id()
+                )}], max_tokens=4000, cand_id=vid, purpose="mutate").strip()
                 write_candidate(vid, vtext)
                 ctx.budgets.spend_gen(share, 1)
                 variants.append((vid, vtext))
@@ -181,11 +202,12 @@ def run(ctx: SearchContext, share: str = "method-b") -> dict:
                                          "iteration": iteration, "decision": "rejected"})
                 if rejected_streak >= m.plateau_patience:
                     # 5. Restart-mutation from the incumbent (temp 1.0).
+                    vid = ctx.mint_id()
                     vtext = ctx.gen_chat([{"role": "user", "content": RESTART_PROMPT.format(
                         brief=mission_brief(), incumbent=prompt_text,
                         patterns=pattern_library(),
-                    )}], max_tokens=4000, temperature=1.0).strip()
-                    vid = ctx.mint_id()
+                    )}], max_tokens=4000, temperature=1.0,
+                        cand_id=vid, purpose="restart").strip()
                     write_candidate(vid, vtext)
                     ctx.budgets.spend_gen(share, 1)
                     try:
@@ -213,6 +235,7 @@ def run(ctx: SearchContext, share: str = "method-b") -> dict:
                         break
             state["incumbent"] = {k: incumbent[k] for k in ("cand_id", "fitness", "dims")}
             state["prompt"] = prompt_text
+            state["rejected_streak"] = rejected_streak
             _persist(incumbent_path, state)
             ctx.save_state()
     except BudgetExhausted as e:

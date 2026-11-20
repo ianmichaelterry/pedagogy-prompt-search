@@ -4,6 +4,7 @@ exactly, archive occupancy correct on synthetic traits, report renders."""
 from __future__ import annotations
 
 import json
+import os
 import random
 import shutil
 from pathlib import Path
@@ -33,6 +34,92 @@ def _fresh_state(state_dir: Path):
     state_dir.mkdir(parents=True, exist_ok=True)
 
 
+def _fresh_world(sandbox):
+    """Wipe state AND runs/candidate prompts — the shared session sandbox is
+    also used by the other e2e test, whose run dirs would be idempotently
+    reused (spec §13) and zero out the spend assertions."""
+    _fresh_state(sandbox.state)
+    for sub in (sandbox.eval_root / "runs",
+                sandbox.eval_root / "prompts" / "candidates",
+                sandbox.eval_root / "configs" / "candidates"):
+        if sub.exists():
+            shutil.rmtree(sub)
+
+
+def test_resume_across_process_restart(sandbox, nrp_base_url):
+    """Spec §13 resumability across process restarts: a re-entered stage gets
+    a fresh SearchContext (as the CLI does). It must never re-mint existing
+    cand ids, must reload the QD archive, and hill-climb must resume from its
+    persisted incumbent without moving the ledger."""
+    import shutil as _sh
+
+    eval_root = sandbox.eval_root
+    mdir = eval_root / "corpus"
+    mdir.mkdir(parents=True, exist_ok=True)
+    (mdir / "manifest.yaml").write_text(yaml.safe_dump({
+        "corpus_version": "corpus-e2e-resume",
+        "seed": 42,
+        "created_at": "2026-11-19T00:00:00",
+        "splits": {"probe_24": PROBE, "train_rest": TRAIN,
+                   "heldout_single_30": HELD, "heldout_multi_8": []},
+    }, sort_keys=False))
+    # fresh world: state, runs, candidate prompts
+    _fresh_world(sandbox)
+    os.environ["PROMPT_SEARCH_CALL_LOG"] = str(sandbox.state / "calls.jsonl")
+
+    # ---- "process 1": independent, 2 candidates ---------------------------
+    cfg = load_search()
+    cfg.methods.candidates_target = 2
+    client = NRPClient(base_url=nrp_base_url, api_key="stub", concurrency=4,
+                      retries=1, detail_dir=sandbox.state / "call_details")
+    budgets = Budgets(eval_total=1000, gen_total=4000)
+    budgets.allocate("method-a", 36)
+    budgets.allocate("method-b", 54)
+    budgets.allocate("method-c", 72)
+    ctx1 = SearchContext(cfg=cfg, client=client, budgets=budgets,
+                         rng=random.Random(42))
+    independent.run(ctx1, "method-a")
+    assert budgets.get_share("method-a").spent == 36
+    assert ctx1.counter == 2
+
+    # ---- "process 2": fresh context, like a CLI re-entry -------------------
+    from prompt_search.cli import _ctx
+    ctx2 = _ctx()
+    # the mint counter resumed above the existing ids (no collisions →
+    # no stale-grade reuse for a new prompt)
+    assert ctx2.counter == 2
+    # Method B's shared seed is recoverable from history (spec §10.2)
+    assert ctx2.first_candidate == "cand-0001"
+
+    # ---- "process 2": QD, first slice -------------------------------------
+    ctx2.budgets.allocate("method-c", 36)
+    arch1 = qd_archive.run(ctx2, "method-c")
+    niches_after_first = len(arch1.niches)
+    assert niches_after_first >= 1
+
+    # ---- "process 3": QD resumed — archive must survive the restart -------
+    ctx3 = _ctx()
+    ctx3.budgets.allocate("method-c", 36)
+    arch2 = qd_archive.run(ctx3, "method-c")
+    assert len(arch2.niches) >= niches_after_first
+    assert ctx3.budgets.get_share("method-c").spent <= 72
+
+    # ---- "process 4": hill-climb to its budget limit ----------------------
+    ctx4 = _ctx()
+    ctx4.budgets.allocate("method-b", 54)
+    state_b = hillclimb.run(ctx4, "method-b")
+    assert ctx4.budgets.get_share("method-b").spent == 54
+    incumbent_id = state_b["incumbent"]["cand_id"]
+
+    # ---- "process 5": hill-climb resumed with no budget left -------------
+    ctx5 = _ctx()
+    ctx5.budgets.allocate("method-b", 54)
+    state_b2 = hillclimb.run(ctx5, "method-b")
+    # the incumbent's Tier A sweep was reused: the ledger did not move
+    assert ctx5.budgets.get_share("method-b").spent == 54
+    assert state_b2["incumbent"]["cand_id"] == incumbent_id
+
+
 def test_e2e_stub_dry_run(sandbox, nrp_base_url):
     eval_root = sandbox.eval_root
     # ---- small frozen manifest (probe 6 / train 2 / held-out 2) ----------
@@ -49,13 +136,14 @@ def test_e2e_stub_dry_run(sandbox, nrp_base_url):
             "heldout_multi_8": [],
         },
     }, sort_keys=False))
-    _fresh_state(sandbox.state)
+    _fresh_world(sandbox)
 
     cfg = load_search()
     cfg.methods.candidates_target = 3
+    os.environ["PROMPT_SEARCH_CALL_LOG"] = str(sandbox.state / "calls.jsonl")
     client = NRPClient(base_url=nrp_base_url, api_key="stub",
                        concurrency=4, retries=1,
-                       call_log=sandbox.state / "calls.jsonl")
+                       detail_dir=sandbox.state / "call_details")
     budgets = Budgets(eval_total=1000, gen_total=4000)
     for share in ("method-a", "method-b", "method-c"):
         budgets.allocate(share, SHARE)
@@ -130,3 +218,39 @@ def test_e2e_stub_dry_run(sandbox, nrp_base_url):
     assert "threats" in text.lower()
     # dossier renders when a held-out winner exists; without final-* runs the
     # report still renders the full structure (checked above).
+
+    # ---------------- site: every call surfaceable (D5) --------------------
+    from prompt_search import sitegen
+    out, stats = sitegen.build(sandbox.state / "site")
+    assert stats["pages"] > 20
+    assert stats["calls"] > 50  # 3 methods × candidates × judges + gen calls
+    idx = (out / "index.md").read_text()
+    assert "results site" in idx
+    # every role that made calls has an index; judge pages carry the full
+    # request (rubric + transcript) and response (scores/evidence)
+    judge_idx = (out / "calls" / "judge" / "index.md").read_text()
+    assert "deepseek-v4-flash" in judge_idx or "glm-5" in judge_idx
+    judge_pages = sorted((out / "calls" / "judge").glob("*.md"))
+    assert judge_pages
+    sample = judge_pages[0].read_text()
+    assert "## Request" in sample and "## Response" in sample
+    # subject call pages carry the full transcript exchange
+    subj_pages = sorted((out / "calls" / "subject").glob("*.md"))
+    assert subj_pages and "## Request" in subj_pages[0].read_text()
+    # gen call pages carry the full generator request + produced prompt
+    gen_pages = sorted((out / "calls" / "gen").glob("*.md"))
+    assert gen_pages and "## Response" in gen_pages[0].read_text()
+    # run pages exist, embed the grade and link their calls
+    run_pages = sorted((out / "runs").glob("*/*/*/*.md"))
+    assert run_pages
+    run_text = run_pages[0].read_text()
+    assert "## Grade" in run_text or "## What the assistant did" in run_text
+    assert "call page" in run_text
+    # candidate pages exist with full prompt text
+    cand_page = (out / "candidates" / "cand-0001.md").read_text()
+    assert "System prompt (full text)" in cand_page
+    # structural pages
+    for rel in ("methods.md", "budget.md", "history.md", "runs.md", "calls.md"):
+        assert (out / rel).exists(), rel
+    # no broken internal links
+    assert stats["broken_links"] == 0, stats["broken_links"]

@@ -20,7 +20,7 @@ from typing import Any
 
 import yaml
 
-from .config import EVAL_ROOT, SearchCfg, load_roster
+from .config import EVAL_ROOT, STATE_DIR, SearchCfg, load_roster
 from .corpus import Task
 from .nrp import NRPClient
 
@@ -95,7 +95,8 @@ def _task_env(task: Task, extra: dict[str, str]) -> dict[str, str]:
 
 def run_task(cfg: SearchCfg, task: Task, config_name: str, model: str,
              system_prompt_file: Path, judges: list[str],
-             eval_root: Path = EVAL_ROOT, use_cli: bool | None = None) -> dict | None:
+             eval_root: Path = EVAL_ROOT, use_cli: bool | None = None,
+             stage: str | None = None) -> dict | None:
     """Run one task under one config and grade it with the given judge bucket.
     Resumable: a run with a grade.json is skipped (spec §13). Returns the
     grade dict or None if the run already exists."""
@@ -121,6 +122,18 @@ def run_task(cfg: SearchCfg, task: Task, config_name: str, model: str,
         "SMEVALS_MODEL": model,
         "SMEVALS_RUN_DIR": str(run_dir),
         "SMEVALS_SYSTEM_PROMPT_FILE": str(system_prompt_file),
+    })
+    # Every NRP call made by the runner/checker subprocesses appends one
+    # metadata line to the global call log (joined to the full-fidelity
+    # run-dir records by call_id), carrying this context (DECISIONS.md D7).
+    env.setdefault("PROMPT_SEARCH_CALL_LOG", str(STATE_DIR / "calls.jsonl"))
+    env["PROMPT_SEARCH_CALL_CONTEXT"] = json.dumps({
+        "stage": stage or "eval",
+        "task": task.name,
+        "config": config_name,
+        "model": model,
+        "run_dir": str(run_dir),
+        "judges": ",".join(judges),
     })
     if use_cli:
         smevals_bin = os.environ["SMEVALS_BIN"]
@@ -167,9 +180,13 @@ def evaluate_candidate(
     eval_root: Path = EVAL_ROOT,
     model: str | None = None,
     system_prompt_file: Path | None = None,
+    stage: str | None = None,
 ) -> EvalResult:
     """Run a candidate over a set of tasks with one judge bucket and aggregate
-    (spec §8.3): fitness = mean Grade score; dims = per-dimension means."""
+    (spec §8.3): fitness = mean Grade score; dims = per-dimension means.
+    Tasks run in a thread pool sized to the global concurrency cap — each
+    runner/checker subprocess is internally sequential, so at most
+    cfg.concurrency NRP completions are in flight at once (DECISIONS.md D6)."""
     roster = load_roster()
     model = model or roster.subject
     if system_prompt_file is None:
@@ -184,15 +201,38 @@ def evaluate_candidate(
                     raise FileNotFoundError(f"no prompt file for {cand_id}")
                 system_prompt_file = found[0]
 
+    def _one(task: Task) -> dict | None:
+        return run_task(cfg, task, cand_id, model, system_prompt_file, judges,
+                        eval_root=eval_root, stage=stage)
+
+    workers = max(1, min(int(getattr(cfg, "concurrency", 4)), len(tasks)))
+    if workers > 1 and len(tasks) > 1:
+        from concurrent.futures import ThreadPoolExecutor
+
+        with ThreadPoolExecutor(max_workers=workers) as ex:
+            futures = [ex.submit(_one, t) for t in tasks]
+            grades: list[dict | None] = []
+            first_exc: Exception | None = None
+            for fut in futures:
+                try:
+                    grades.append(fut.result())
+                except Exception as e:  # noqa: BLE001 — re-raised below
+                    grades.append(None)
+                    if first_exc is None:
+                        first_exc = e
+        if first_exc is not None:
+            # completed runs are already on disk and will be reused on retry
+            raise first_exc
+    else:
+        grades = [_one(t) for t in tasks]
+
     per_task: dict[str, dict] = {}
     dims_acc: dict[str, list[float]] = {}
     feedback: list[str] = []
     tags_counter: dict[str, int] = {}
     n_calls = 0
 
-    for task in tasks:
-        grade = run_task(cfg, task, cand_id, model, system_prompt_file, judges,
-                         eval_root=eval_root)
+    for task, grade in zip(tasks, grades):
         if grade is None:
             continue
         per_task[task.name] = grade

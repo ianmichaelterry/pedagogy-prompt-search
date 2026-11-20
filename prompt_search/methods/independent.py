@@ -26,14 +26,15 @@ Write ONE new complete system prompt for Basic, informed by the above. Respond \
 with ONLY the prompt text, no commentary, no markdown fences."""
 
 
-def generate_one(ctx: SearchContext, exemplar_ix: int) -> str:
+def generate_one(ctx: SearchContext, exemplar_ix: int, cand_id: str | None = None) -> str:
     prompt = GENERATE_PROMPT.format(
         brief=mission_brief(),
         patterns=pattern_library(),
         summary=category_summary(),
         exemplar=exemplar_prompt(EXEMPLARS[exemplar_ix % len(EXEMPLARS)]),
     )
-    return ctx.gen_chat([{"role": "user", "content": prompt}]).strip()
+    return ctx.gen_chat([{"role": "user", "content": prompt}],
+                         purpose="generate", cand_id=cand_id).strip()
 
 
 def run(ctx: SearchContext, share: str = "method-a") -> list[dict]:
@@ -45,7 +46,7 @@ def run(ctx: SearchContext, share: str = "method-a") -> list[dict]:
     iteration = 0
     while iteration < target:
         cand_id = ctx.mint_id()
-        prompt_text = generate_one(ctx, exemplar_ix)
+        prompt_text = generate_one(ctx, exemplar_ix, cand_id=cand_id)
         exemplar_ix += 1
         write_candidate(cand_id, prompt_text)
         ctx.budgets.spend_gen(share, 1)

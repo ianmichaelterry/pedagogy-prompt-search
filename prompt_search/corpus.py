@@ -176,6 +176,7 @@ def expand_seed(
         role_tag="gen",
         temperature=1.0,
         max_tokens=max_tokens,
+        context={"stage": "corpus", "purpose": "expand", "seed": seed.name},
     )
     try:
         variants = yaml.safe_load(raw)
@@ -195,6 +196,7 @@ def expand_seed(
                     role_tag="validator",
                     temperature=0.0,
                     max_tokens=200,
+                    context={"stage": "corpus", "purpose": "validate", "seed": seed.name},
                 )
                 return bool(out.get("accept"))
             except Exception:

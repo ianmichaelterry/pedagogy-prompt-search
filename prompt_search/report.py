@@ -199,6 +199,18 @@ def report() -> Path:
             wp = EVAL_ROOT / "prompts" / "baselines" / f"{best[0].removeprefix('final-')}.md"
         winner_prompt = wp.read_text() if wp.exists() else None
     lines += ["## 1. Executive summary for BayLeaf maintainers", ""]
+
+    # Prominent calibration warning (D8): the overnight driver may have
+    # continued past a failed calibration; every score below is then suspect.
+    agreement = _load_json(EVAL_ROOT / "calibration" / "results" / "agreement.json")
+    if (STATE_DIR / "CALIBRATION_FAILED").exists() or (
+            agreement is not None and not agreement.get("pass", True)):
+        lines += ["> ⚠️ **JUDGE CALIBRATION FAILED** — threshold (≥60% exact / "
+                  "≥90% within-1 per judge×dimension, ≥55% inter-judge) was not "
+                  "met. The run continued past it (DECISIONS.md D8); treat all "
+                  "scores as uncalibrated and see `calibration.md` on the site.",
+                  ""]
+
     if best:
         lines += [f"- **Recommendation:** deploy `{best[0].removeprefix('final-')}` "
                   f"(held-out fitness **{best[1]['score']:.3f}** across {best[1]['n']} runs, "

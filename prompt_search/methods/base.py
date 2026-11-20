@@ -33,6 +33,7 @@ class SearchContext:
     first_candidate: str | None = None
     first_prompt: str | None = None
     archive: Archive = field(default_factory=Archive)
+    stage: str = ""  # labels every call's context (site navigation + ledger)
 
     def mint_id(self) -> str:
         self.counter += 1
@@ -57,11 +58,17 @@ class SearchContext:
         self.archive.save(STATE_DIR / "archive.json")
 
     def gen_chat(self, messages: list[dict], max_tokens: int = 4000,
-                 temperature: float | None = None) -> str:
+                 temperature: float | None = None,
+                 cand_id: str | None = None, purpose: str = "") -> str:
         roster = load_roster()
         temp = self.cfg.sampling["generator_temperature"] if temperature is None else temperature
+        context: dict = {"stage": self.stage or "search", "purpose": purpose}
+        if cand_id:
+            context["cand_id"] = cand_id
+            context["config"] = cand_id  # site joins calls → candidate pages
         return self.client.chat(roster.generator, messages, role_tag="gen",
-                                temperature=temp, max_tokens=max_tokens)
+                                temperature=temp, max_tokens=max_tokens,
+                                context=context)
 
 
 def category_summary() -> str:
@@ -120,7 +127,8 @@ def run_tier_a(ctx: SearchContext, cand_id: str, share: str,
     judges = ctx.next_bucket()
     ctx.budgets.enforce(share, sweep_cost(len(tasks), len(judges)))
     result = evaluate_candidate(ctx.client, ctx.cfg, cand_id, tasks, judges,
-                                model=model, system_prompt_file=system_prompt_file)
+                                model=model, system_prompt_file=system_prompt_file,
+                                stage=ctx.stage or share)
     ctx.budgets.spend_eval(share, result.n_judge_calls)
     ctx.budgets.spend_gen(share, sum(1 for _ in ()) or 0)
     ctx.save_state()

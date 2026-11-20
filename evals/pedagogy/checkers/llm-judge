@@ -91,15 +91,20 @@ def main() -> int:
     rubric_md = render_rubric_md()
     prompt = build_judge_prompt(rubric_md, task_env, output)
 
+    grade_dir = run_dir / "grade"
+    grade_dir.mkdir(parents=True, exist_ok=True)
     client = NRPClient(
         base_url=os.environ.get("NRP_BASE_URL", cfg.endpoint),
         api_key=os.environ.get("NRP_API_KEY", ""),
         concurrency=cfg.concurrency,
         retries=3,
+        call_log=grade_dir / "judge_calls_full.jsonl",
     )
-    grade_dir = run_dir / "grade"
-    grade_dir.mkdir(parents=True, exist_ok=True)
     judge_calls_path = grade_dir / "judge_calls.jsonl"
+    # the exact judge prompt (rubric + scenario context + transcript) is
+    # identical across judges — persist it once for full surfaceability
+    (grade_dir / "judge_prompt.md").write_text(
+        "# Judge call prompt (this run)\n\n" + prompt + "\n")
 
     details: dict[str, dict] = {}
     per_dim: dict[str, list[float]] = {d: [] for d in DIMS}

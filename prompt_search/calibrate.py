@@ -9,7 +9,7 @@ from typing import Any
 
 import yaml
 
-from .config import EVAL_ROOT, REPO_ROOT, SearchCfg
+from .config import EVAL_ROOT, REPO_ROOT, STATE_DIR, SearchCfg
 from .corpus import load_all_tasks, seed_tasks
 from .nrp import NRPClient
 
@@ -241,6 +241,11 @@ def judge_references(client: NRPClient, cfg: SearchCfg, judge_models: list[str])
             "SMEVALS_TASK_DEPTH": "single-turn",
             "SMEVALS_TASK_PROBES": "D1, D2, D3",
             "SMEVALS_TASK_INTENT": ref["intent"],
+        })
+        env.setdefault("PROMPT_SEARCH_CALL_LOG", str(STATE_DIR / "calls.jsonl"))
+        env["PROMPT_SEARCH_CALL_CONTEXT"] = json.dumps({
+            "stage": "calibration", "task": p.stem,
+            "run_dir": str(run_dir), "judges": ",".join(judge_models),
         })
         checker = EVAL_ROOT / "checkers" / "llm-judge"
         res = subprocess.run([sys.executable, str(checker)], env=env,

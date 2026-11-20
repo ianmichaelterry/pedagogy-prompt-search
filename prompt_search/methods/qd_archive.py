@@ -6,6 +6,7 @@ import random
 
 from ..archive import Archive, EliteRecord
 from ..budget import BudgetExhausted
+from ..config import STATE_DIR
 from ..evaluate import write_candidate
 from .base import (SearchContext, exhausted, history_record, mission_brief,
                    pattern_library, run_tier_a)
@@ -40,7 +41,9 @@ archive."""
 def run(ctx: SearchContext, share: str = "method-c") -> Archive:
     """Loop until eval share exhausted (72 judge calls per candidate ≈ 74)."""
     m = ctx.cfg.methods
-    archive = ctx.archive if ctx.archive.niches else Archive()
+    # resume (spec §13): always continue from the persisted archive
+    archive = Archive.load(STATE_DIR / "archive.json")
+    ctx.archive = archive
     iteration = 0
     parent_id: str | None = None
     try:
@@ -63,6 +66,7 @@ def run(ctx: SearchContext, share: str = "method-c") -> Archive:
             feedback = ctx.rng.sample(
                 [f"- {t}" for t in _recent_feedback(ctx)] or ["- (none yet)"],
                 min(2, max(1, len(_recent_feedback(ctx)) or 1)))
+            cand_id = ctx.mint_id()
             prompt_text = ctx.gen_chat([{"role": "user", "content": VARY_PROMPT.format(
                 brief=mission_brief(),
                 patterns=pattern_library(),
@@ -70,8 +74,7 @@ def run(ctx: SearchContext, share: str = "method-c") -> Archive:
                 traits=_fmt_traits(parent_traits),
                 feedback="\n".join(feedback),
                 goal=goal,
-            )}], max_tokens=4000).strip()
-            cand_id = ctx.mint_id()
+            )}], max_tokens=4000, cand_id=cand_id, purpose="vary").strip()
             write_candidate(cand_id, prompt_text)
             ctx.budgets.spend_gen(share, 1)
 

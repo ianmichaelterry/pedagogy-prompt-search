@@ -1,4 +1,4 @@
-.PHONY: smoke corpus calibrate baselines search finaleval probe report site test
+.PHONY: smoke corpus calibrate baselines search finaleval probe compose report site test
 
 PY := uv run python
 PS := uv run prompt-search
@@ -24,10 +24,13 @@ finaleval:       ## M6: held-out Tier B on finalists + elites
 probe:            ## M6: generality probe (other subject models)
 	$(PS) probe
 
+compose:          ## §11.4: winner alone vs composed with role suffixes
+	$(PS) compose
+
 report:           ## M7: aggregate + charts + report.md + dossier
 	$(PS) report
 
-site:             ## smevals build → site/
+site:             ## linked-markdown results site (every call/run/grade/candidate)
 	$(PS) site
 
 test:             ## unit + e2e stub dry run

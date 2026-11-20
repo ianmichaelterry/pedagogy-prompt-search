@@ -42,6 +42,8 @@ def parse_grade_workspace(grade_dir: Path) -> CallCounts:
         if not line.strip():
             continue
         rec = json.loads(line)
+        if rec.get("ok") is False:
+            continue  # failed attempts are surfaced by the site, not counted
         counts.eval_calls += 1
         counts.per_model[rec.get("model", "?")] += 1
         counts.per_role[rec.get("role_tag", "judge")] += 1
@@ -58,6 +60,8 @@ def parse_run_dir(run_dir: Path) -> CallCounts:
             if not line.strip():
                 continue
             rec = json.loads(line)
+            if rec.get("ok") is False:
+                continue  # failed attempts are surfaced by the site, not counted
             counts.gen_calls += 1
             counts.per_model[rec.get("model", "?")] += 1
             counts.per_role[rec.get("role_tag", "subject")] += 1

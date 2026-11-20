@@ -1,4 +1,16 @@
 # NRP OpenAI-compatible client wrapper (spec §6.2)
+#
+# Call logging (two layers, joined by call_id):
+#   1. Global metadata log — env PROMPT_SEARCH_CALL_LOG (default set by the
+#      driver to state/calls.jsonl): one line per attempt with ts, model,
+#      role_tag, latency, token counts, completion id, context pointers —
+#      NEVER full request/response text (spec §6.2: "never logs full text of
+#      scenario/user content beyond what already lives in runs/").
+#   2. Full-fidelity records — the exact request messages and response text,
+#      written to the per-run-dir call_log (runners/checkers: content already
+#      lives in runs/ by the smevals contract) or, for driver-side calls with
+#      no run dir (generator/validator/smoke), to state/call_details/<id>.json.
+# The site generator joins the layers so every single call is surfaceable.
 from __future__ import annotations
 
 import hashlib
@@ -6,7 +18,8 @@ import json
 import os
 import threading
 import time
-from dataclasses import dataclass
+import uuid
+from dataclasses import dataclass, field
 from pathlib import Path
 from typing import Any
 
@@ -14,10 +27,35 @@ from openai import OpenAI
 
 ROLE_TAGS = ("subject", "judge", "gen", "usersim", "validator")
 
+_WRITE_LOCK = threading.Lock()
+
 
 def _count_tokens_approx(messages: list[dict]) -> int:
     # Cheap deterministic proxy: ~4 chars/token. Real usage comes from the API.
     return max(1, sum(len(str(m.get("content", ""))) for m in messages) // 4)
+
+
+def _global_log_path() -> Path | None:
+    p = os.environ.get("PROMPT_SEARCH_CALL_LOG", "")
+    return Path(p) if p else None
+
+
+def _env_context() -> dict:
+    raw = os.environ.get("PROMPT_SEARCH_CALL_CONTEXT", "")
+    if not raw:
+        return {}
+    try:
+        ctx = json.loads(raw)
+        return ctx if isinstance(ctx, dict) else {}
+    except Exception:  # noqa: BLE001 — context is best-effort
+        return {}
+
+
+def _append_line(path: Path, obj: dict) -> None:
+    with _WRITE_LOCK:
+        path.parent.mkdir(parents=True, exist_ok=True)
+        with path.open("a") as f:
+            f.write(json.dumps(obj, default=str) + "\n")
 
 
 @dataclass
@@ -30,6 +68,21 @@ class CallRecord:
     completion_tokens: int
     completion_id: str
     sha256: str  # sha256 of the response text (never the full text)
+    # --- full-fidelity fields (only in run-dir / detail logs) -------------
+    call_id: str = ""
+    messages: list = field(default_factory=list)
+    response: str = ""
+    temperature: float | None = None
+    max_tokens: int | None = None
+    context: dict = field(default_factory=dict)
+
+    def public(self) -> dict:
+        """Metadata-only projection for the global state/calls.jsonl log."""
+        d = dict(self.__dict__)
+        d.pop("messages", None)
+        d.pop("response", None)
+        d["ok"] = True
+        return d
 
 
 class NRPClient:
@@ -43,6 +96,8 @@ class NRPClient:
         concurrency: int = 4,
         retries: int = 3,
         call_log: str | Path | None = None,
+        detail_dir: str | Path | None = None,
+        static_context: dict | None = None,
     ):
         self.base_url = base_url or os.environ.get(
             "NRP_BASE_URL", "https://ellm.nrp-nautilus.io/v1"
@@ -51,6 +106,8 @@ class NRPClient:
         self.retries = max(1, retries)
         self._sem = threading.Semaphore(max(1, concurrency))
         self.call_log = Path(call_log) if call_log else None
+        self.detail_dir = Path(detail_dir) if detail_dir else None
+        self.static_context = dict(static_context or {})
         self._ledger_hook = None  # set by budget.Budgets
         self._client = OpenAI(base_url=self.base_url, api_key=self.api_key)
 
@@ -69,9 +126,12 @@ class NRPClient:
         role_tag: str = "gen",
         temperature: float = 0.7,
         max_tokens: int = 2048,
+        context: dict | None = None,
     ) -> str:
         assert role_tag in ROLE_TAGS, role_tag
         delays = [2, 8, 32][: self.retries]
+        call_id = f"{role_tag}-{uuid.uuid4().hex[:12]}"
+        ctx = {**self.static_context, **_env_context(), **(context or {})}
         last_err: Exception | None = None
         for attempt in range(self.retries):
             try:
@@ -83,45 +143,73 @@ class NRPClient:
                         temperature=temperature,
                         max_tokens=max_tokens,
                     )
+                latency = time.time() - t0
                 text = resp.choices[0].message.content or ""
+                usage = getattr(resp, "usage", None)
                 rec = CallRecord(
                     ts=time.time(),
                     model=model,
                     role_tag=role_tag,
-                    latency=round(time.time() - t0, 3),
-                    prompt_tokens=_count_tokens_approx(messages),
-                    completion_tokens=max(1, len(text) // 4),
+                    latency=round(latency, 3),
+                    prompt_tokens=getattr(usage, "prompt_tokens", 0)
+                    or _count_tokens_approx(messages),
+                    completion_tokens=getattr(usage, "completion_tokens", 0)
+                    or max(1, len(text) // 4),
                     completion_id=getattr(resp, "id", "") or "",
                     sha256=hashlib.sha256(text.encode()).hexdigest(),
+                    call_id=call_id,
+                    messages=messages,
+                    response=text,
+                    temperature=temperature,
+                    max_tokens=max_tokens,
+                    context=ctx,
                 )
-                self._log(rec)
+                self._log_success(rec)
                 if self._ledger_hook and role_tag == "judge":
                     self._ledger_hook("eval")
                 elif self._ledger_hook:
                     self._ledger_hook("gen")
                 return text
             except Exception as e:  # noqa: BLE001 — retry policy below
-                msg = str(e)
-                transient = (
-                    "429" in msg
-                    or "5" in "".join(c for c in msg[:12] if c.isdigit())[:0]
-                    or "timeout" in msg.lower()
-                    or "timed out" in msg.lower()
-                )
                 last_err = e
+                self._log_failure(call_id, model, role_tag, attempt, ctx, e)
                 if attempt == self.retries - 1:
                     break
-                if transient or True:  # NRP flakiness: retry everything
-                    time.sleep(delays[min(attempt, len(delays) - 1)])
+                # NRP flakiness: retry everything (spec §6.2 backoff)
+                time.sleep(delays[min(attempt, len(delays) - 1)])
         raise RuntimeError(f"NRP call failed after {self.retries} attempts: {last_err}")
 
     # ------------------------------------------------------------- logging
-    def _log(self, rec: CallRecord) -> None:
-        if not self.call_log:
+    def _log_success(self, rec: CallRecord) -> None:
+        # 1. global metadata log (spec §6.2) — one line per successful call
+        gpath = _global_log_path()
+        if gpath:
+            _append_line(gpath, rec.public())
+        # 2a. per-run-dir full log (runners/checkers — content lives in runs/)
+        if self.call_log:
+            _append_line(self.call_log, rec.__dict__)
+        # 2b. driver-side calls with no run dir: full record as its own file
+        if self.detail_dir:
+            p = self.detail_dir / f"{rec.call_id}.json"
+            with _WRITE_LOCK:
+                p.parent.mkdir(parents=True, exist_ok=True)
+                p.write_text(json.dumps(rec.__dict__, indent=1, default=str))
+
+    def _log_failure(self, call_id: str, model: str, role_tag: str,
+                     attempt: int, ctx: dict, err: Exception) -> None:
+        gpath = _global_log_path()
+        if not gpath:
             return
-        self.call_log.parent.mkdir(parents=True, exist_ok=True)
-        with self.call_log.open("a") as f:
-            f.write(json.dumps(rec.__dict__) + "\n")
+        _append_line(gpath, {
+            "ts": time.time(),
+            "call_id": call_id,
+            "model": model,
+            "role_tag": role_tag,
+            "attempt": attempt,
+            "ok": False,
+            "error": str(err)[:500],
+            "context": ctx,
+        })
 
     # ------------------------------------------------------- convenience
     def chat_json(self, model: str, messages: list[dict], **kw) -> dict:

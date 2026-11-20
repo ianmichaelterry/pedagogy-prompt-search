@@ -2,6 +2,7 @@
 from __future__ import annotations
 
 import json
+import os
 import random
 import subprocess
 import sys
@@ -25,13 +26,23 @@ SHARES = {"independent": "method-a", "hillclimb": "method-b", "qd_archive": "met
 
 
 def _client(cfg) -> NRPClient:
+    # One global metadata log for every call, driver process AND subprocesses
+    # (subprocesses inherit the env var; run_task also sets it defensively).
+    os.environ.setdefault("PROMPT_SEARCH_CALL_LOG", str(STATE_DIR / "calls.jsonl"))
     return NRPClient(
         base_url=None,
         api_key=None,
         concurrency=cfg.concurrency,
         retries=cfg.retries,
-        call_log=STATE_DIR / "calls.jsonl",
+        detail_dir=STATE_DIR / "call_details",
     )
+
+
+def _read_history() -> list[dict]:
+    p = STATE_DIR / "history.jsonl"
+    if not p.exists():
+        return []
+    return [json.loads(l) for l in p.read_text().splitlines() if l.strip()]
 
 
 def _ctx() -> SearchContext:
@@ -49,6 +60,27 @@ def _ctx() -> SearchContext:
             b.allocate(name, amount)
     rng = random.Random(cfg.sampling["seed"])
     ctx = SearchContext(cfg=cfg, client=_client(cfg), budgets=b, rng=rng)
+    # resume (spec §13): never re-mint a cand id whose runs already exist —
+    # a collision would silently pair a new prompt with stale grades.
+    import re as _re
+
+    def _num(s: str) -> int | None:
+        m = _re.match(r"cand-(\d+)$", str(s))
+        return int(m.group(1)) if m else None
+
+    nums = [n for h in _read_history() if (n := _num(h.get("cand_id", ""))) is not None]
+    nums += [n for p in (EVAL_ROOT / "prompts" / "candidates").glob("cand-*.md")
+             if (n := _num(p.stem)) is not None]
+    ctx.counter = max(nums + [0])
+    # Method B seeds from Method A's first candidate (spec §10.2) — also
+    # across process restarts, so a resumed hill-climb climbs the same hill.
+    seed_rec = next((h for h in _read_history()
+                     if h.get("method") == "independent" and h.get("iteration") == 1), None)
+    if seed_rec is not None:
+        p = EVAL_ROOT / "prompts" / "candidates" / f"{seed_rec['cand_id']}.md"
+        if p.exists():
+            ctx.first_candidate = seed_rec["cand_id"]
+            ctx.first_prompt = p.read_text()
     b.set_ledger = None
     return ctx
 
@@ -181,6 +213,7 @@ def baselines():
     cfg = load_search()
     client = _client(cfg)
     ctx = _ctx()
+    ctx.stage = "baselines"
     from .evaluate import probe_tasks
     roster = load_roster()
     tasks = probe_tasks(cfg)
@@ -215,6 +248,7 @@ def search(method, share):
     ctx = _ctx()
     mod = METHODS[method]
     share = share or SHARES[method]
+    ctx.stage = f"search:{method}"
     ctx.budgets.allocate(share, ctx.cfg.eval_budget_per_method
                          if ctx.budgets.get_share(share).allocated == 0
                          else ctx.budgets.get_share(share).allocated)
@@ -225,10 +259,12 @@ def search(method, share):
 
 @cli.command()
 def finaleval():
-    """M6: held-out Tier B on finalists (top-2/method + 4 baselines)."""
+    """M6: held-out Tier B on finalists (top-2/method + 4 baselines + top-5
+    QD archive elites per the §3.4 budget table)."""
     cfg = load_search()
     client = _client(cfg)
     ctx = _ctx()
+    ctx.stage = "final"
     roster = load_roster()
     tasks = heldout_tasks(cfg)
     hist = [json.loads(l) for l in (STATE_DIR / "history.jsonl").read_text().splitlines()] \
@@ -244,15 +280,36 @@ def finaleval():
                 p = EVAL_ROOT / "prompts" / "candidates" / f"{cid}.md"
                 if p.exists():
                     finalists[cid] = p
-    for name, prompt_path in sorted(finalists.items()):
+    def _tier_b(name: str, prompt_path: Path, share: str) -> None:
         write_candidate(f"final-{name}", prompt_path.read_text(), roster.subject)
         bucket = roster.judge_ids()  # judge-full: all five
-        ctx.budgets.enforce("final", sweep_cost(len(tasks), len(bucket)))
+        ctx.budgets.enforce(share, sweep_cost(len(tasks), len(bucket)))
         res = evaluate_candidate(client, cfg, f"final-{name}", tasks, bucket,
-                                 system_prompt_file=eval_prompt_path(f"final-{name}"))
-        ctx.budgets.spend_eval("final", res.n_judge_calls)
+                                 system_prompt_file=eval_prompt_path(f"final-{name}"),
+                                 stage="final")
+        ctx.budgets.spend_eval(share, res.n_judge_calls)
         click.echo(f"  held-out {name}: fitness {res.fitness:.3f} ({res.n_judge_calls} judge calls)")
+
+    for name, prompt_path in sorted(finalists.items()):
+        _tier_b(name, prompt_path, "final")
     ctx.budgets.close("final", "held-out final complete")
+
+    # top-5 QD archive elites beyond the top-2 (spec §3.4: 5 × 190 = 950)
+    arch = json.loads((STATE_DIR / "archive.json").read_text()) \
+        if (STATE_DIR / "archive.json").exists() else {"niches": {}}
+    elites = sorted(arch.get("niches", {}).values(), key=lambda e: -e["fitness"])
+    for e in elites[:5]:
+        cid = e["cand_id"]
+        if cid in finalists:
+            continue
+        p = EVAL_ROOT / "prompts" / "candidates" / f"{cid}.md"
+        if not p.exists():
+            continue
+        try:
+            _tier_b(cid, p, "qd-elites")
+        except Exception as exc:  # noqa: BLE001 — elites are bonus, never fatal
+            click.echo(f"  elite {cid}: skipped ({exc})", err=True)
+    ctx.budgets.close("qd-elites", "elite tier-B complete")
     ctx.save_state()
     return 0
 
@@ -268,6 +325,7 @@ def probe():
     cfg = load_search()
     client = _client(cfg)
     ctx = _ctx()
+    ctx.stage = "probe"
     roster = load_roster()
     tasks = heldout_tasks(cfg)
     hist = [json.loads(l) for l in (STATE_DIR / "history.jsonl").read_text().splitlines()] \
@@ -330,6 +388,7 @@ def compose(cand):
     cfg = load_search()
     client = _client(cfg)
     ctx = _ctx()
+    ctx.stage = "compose"
     roster = load_roster()
     tasks = heldout_tasks(cfg)
     suffixes = (EVAL_ROOT / "corpus" / "role-suffixes.md").read_text()
@@ -352,13 +411,31 @@ def compose(cand):
     write_candidate(f"composed-{cand}", composed, roster.subject)
     judges = roster.judge_ids()
 
+    # Reserve budget (spec §11.4). The "alone" leg runs as config final-<cand>:
+    # when finaleval already measured it, run_task reuses those graded runs
+    # (idempotent — zero judge calls); otherwise it is a fresh reserve spend.
+    alone_cid = f"final-{cand}"
+    if not (EVAL_ROOT / "prompts" / "candidates" / f"{alone_cid}.md").exists():
+        write_candidate(alone_cid, base.read_text(), roster.subject)
+    final_measured = (EVAL_ROOT / "runs").exists() and any(
+        (EVAL_ROOT / "runs").glob(f"*/{alone_cid}/*/output.txt"))
+    reserve = max(0, ctx.budgets.eval_remaining())
+    ctx.budgets.allocate("reserve", reserve)
+    cost = sweep_cost(len(tasks), len(judges))
+    if reserve < cost and not final_measured:
+        click.echo(f"reserve too small for composition check ({reserve} < {cost}); skipping",
+                   err=True)
+        return 1
+
     results = {}
-    for label, cid, prompt in (("alone", cand, base.read_text()),
+    for label, cid, prompt in (("alone", alone_cid, base.read_text()),
                                ("composed", f"composed-{cand}", composed)):
-        ctx.budgets.enforce("final", sweep_cost(len(tasks), len(judges)))
+        if label == "composed" or not final_measured:
+            ctx.budgets.enforce("reserve", cost)
         res = evaluate_candidate(client, cfg, cid, tasks, judges,
-                                 system_prompt_file=eval_prompt_path(cid))
-        ctx.budgets.spend_eval("final", res.n_judge_calls)
+                                 system_prompt_file=eval_prompt_path(cid),
+                                 stage="compose")
+        ctx.budgets.spend_eval("reserve", res.n_judge_calls)
         results[label] = res.fitness
         click.echo(f"  {cand} {label}: held-out fitness {res.fitness:.3f}")
     delta = results["composed"] - results["alone"]
@@ -374,14 +451,28 @@ def compose(cand):
 
 @cli.command()
 def site():
-    """smevals build → site/ dashboard."""
-    smevals_bin = _smevals_bin()
-    res = subprocess.run([smevals_bin, "build", "--eval", str(EVAL_ROOT),
-                          "--out", str(REPO_ROOT / "site")], capture_output=True, text=True)
-    click.echo(res.stdout)
-    if res.returncode != 0:
-        click.echo(res.stderr, err=True)
-        return res.returncode
+    """Human-readable results site: linked markdown under site/ (D5).
+
+    Every NRP call, run, grade and candidate gets a page; pages link to each
+    other and to the raw smevals artifacts. Rebuilt wholesale — never edited
+    by hand. If SMEVALS_BIN is set, the external smevals build also runs into
+    site/smevals/ as a complement."""
+    from . import sitegen
+    out, stats = sitegen.build()
+    click.echo(f"site: {out}")
+    click.echo(f"  pages: {stats['pages']}, calls: {stats['calls']}, "
+               f"runs: {stats['runs']}, warnings: {len(stats['warnings'])}")
+    for w in stats["warnings"][:10]:
+        click.echo(f"  warn: {w}", err=True)
+    if os.environ.get("SMEVALS_BIN"):
+        smevals_bin = _smevals_bin()
+        res = subprocess.run([smevals_bin, "build", "--eval", str(EVAL_ROOT),
+                              "--out", str(REPO_ROOT / "site" / "smevals")],
+                             capture_output=True, text=True)
+        click.echo(res.stdout)
+        if res.returncode != 0:
+            click.echo(res.stderr, err=True)
+            return res.returncode
     return 0
 
 

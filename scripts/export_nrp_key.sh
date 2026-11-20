@@ -9,7 +9,7 @@ if [ ! -f "$AUTH" ]; then
   exit 1
 fi
 
-KEY="$(jq -r '.nautilus.api_key // .nautilus // empty' "$AUTH" 2>/dev/null || true)"
+KEY="$(jq -r '.nautilus.key // .nautilus.api_key // empty' "$AUTH" 2>/dev/null || true)"
 if [ -z "$KEY" ] || [ "$KEY" = "null" ]; then
   echo "error: no 'nautilus' key in $AUTH" >&2
   exit 1
