@@ -61,7 +61,7 @@ def distill(client: NRPClient, model: str = "qwen3") -> str:
         litpatterns=lit_patterns(),
     )
     return client.chat(model, [{"role": "user", "content": prompt}],
-                       role_tag="gen", temperature=0.7, max_tokens=3000,
+                       role_tag="gen", temperature=0.7, max_tokens=5000,
                        context={"stage": "baselines", "purpose": "distill"})
 
 

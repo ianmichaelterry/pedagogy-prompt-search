@@ -50,6 +50,10 @@ fi
 
 # ---- M1..M7 ---------------------------------------------------------------
 run_stage corpus 3 make corpus || log "corpus incomplete — continuing with seeds only"
+# calibrate is two-phase: first invocation drafts the 30 references (the
+# human spot-review gate, D3 — waived for this authorized unattended run),
+# second invocation judges them + writes the agreement report.
+run_stage calibrate-refs 2 make calibrate || log "reference drafting incomplete — continuing"
 run_stage calibrate 2 make calibrate || {
   log "CALIBRATION FAILED (thresholds) — continuing, flagged (D8)"
   touch state/CALIBRATION_FAILED

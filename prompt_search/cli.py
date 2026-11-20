@@ -96,6 +96,7 @@ def smoke():
     cfg = load_search()
     b, path = load_or_init(STATE_DIR, cfg.eval_budget_total, cfg.gen_budget_total)
     client = _client(cfg)
+    client.retries = 1  # connectivity probe, not a resilience test
     roster = load_roster()
     generator = roster.generator
     models = sorted(set(roster.judge_ids() + [roster.subject, roster.user_sim,
@@ -118,7 +119,7 @@ def smoke():
         try:
             out = client.chat(m, [{"role": "user", "content": "Say OK."}],
                               role_tag="validator" if m in roster.judge_ids() else "gen",
-                              max_tokens=16)
+                              max_tokens=1024)
             click.echo(f"  completion {m}: {out.strip()[:40]!r}")
         except Exception as e:  # noqa: BLE001
             click.echo(f"  completion {m}: FAILED {e}", err=True)
@@ -140,6 +141,12 @@ def calibrate(refs):
         return 0
     client = _client(cfg)
     roster = load_roster()
+    # §13 resumability: an existing agreement report means calibration already
+    # ran; re-judging would double-spend the calibration share (150 judge
+    # calls). Delete the report to force a re-run.
+    if (EVAL_ROOT / "calibration" / "results" / "agreement.json").exists():
+        click.echo("agreement report exists — skipping (delete to re-run)")
+        return 0
     ctx = SearchContext(cfg=cfg, client=client,
                         budgets=load_or_init(STATE_DIR, cfg.eval_budget_total, cfg.gen_budget_total)[0],
                         rng=random.Random(cfg.sampling["seed"]))
@@ -222,8 +229,8 @@ def baselines():
         ctx.budgets.enforce("baselines", sweep_cost(len(tasks), len(bucket)))
         res = evaluate_candidate(
             client, cfg, name, tasks, bucket,
-            system_prompt_file=EVAL_ROOT / "prompts" / "baselines" / f"{name}.md")
-        ctx.budgets.spend_eval("baselines", res.n_judge_calls)
+            system_prompt_file=EVAL_ROOT / "prompts" / "baselines" / f"{name}.md",
+            stage="baselines", budgets=ctx.budgets, share="baselines")
         ctx.budgets.spend_gen("baselines", 0)
         from .methods.base import history_record
         history_record(ctx, cand_id=name, method="baseline", iteration=0, parent=None,
@@ -286,8 +293,7 @@ def finaleval():
         ctx.budgets.enforce(share, sweep_cost(len(tasks), len(bucket)))
         res = evaluate_candidate(client, cfg, f"final-{name}", tasks, bucket,
                                  system_prompt_file=eval_prompt_path(f"final-{name}"),
-                                 stage="final")
-        ctx.budgets.spend_eval(share, res.n_judge_calls)
+                                 stage="final", budgets=ctx.budgets, share=share)
         click.echo(f"  held-out {name}: fitness {res.fitness:.3f} ({res.n_judge_calls} judge calls)")
 
     for name, prompt_path in sorted(finalists.items()):
@@ -357,8 +363,8 @@ def probe():
             ctx.budgets.enforce("probe", sweep_cost(len(tasks), len(bucket)))
             res = evaluate_candidate(client, cfg, cand, tasks, bucket,
                                      model=subject,
-                                     system_prompt_file=eval_prompt_path(cand))
-            ctx.budgets.spend_eval("probe", res.n_judge_calls)
+                                     system_prompt_file=eval_prompt_path(cand),
+                                     stage="probe", budgets=ctx.budgets, share="probe")
             matrix.append({"prompt": label, "subject": subject, "fitness": res.fitness})
             click.echo(f"  {label} on {subject}: {res.fitness:.3f}")
     out = EVAL_ROOT / "runs" / "_transfer_matrix.json"
@@ -434,8 +440,7 @@ def compose(cand):
             ctx.budgets.enforce("reserve", cost)
         res = evaluate_candidate(client, cfg, cid, tasks, judges,
                                  system_prompt_file=eval_prompt_path(cid),
-                                 stage="compose")
-        ctx.budgets.spend_eval("reserve", res.n_judge_calls)
+                                 stage="compose", budgets=ctx.budgets, share="reserve")
         results[label] = res.fitness
         click.echo(f"  {cand} {label}: held-out fitness {res.fitness:.3f}")
     delta = results["composed"] - results["alone"]

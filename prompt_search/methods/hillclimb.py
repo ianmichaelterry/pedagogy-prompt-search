@@ -142,7 +142,7 @@ def run(ctx: SearchContext, share: str = "method-b") -> dict:
                 incumbent=prompt_text,
                 dims=json.dumps(result.dims, indent=2),
                 failures=_failing_samples(ctx, cand_id, result),
-            )}], max_tokens=600, temperature=0.3,
+            )}], max_tokens=2000, temperature=0.3,
                 cand_id=cand_id, purpose="reflect").strip()
             ctx.budgets.spend_gen(share, 1)
 

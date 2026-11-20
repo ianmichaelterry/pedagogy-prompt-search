@@ -110,7 +110,7 @@ def main() -> int:
             [{"role": "system", "content": sim_system}] + history,
             role_tag="usersim",
             temperature=samp["usersim_temperature"],
-            max_tokens=512,
+            max_tokens=1024,
         )
         low = sim_reply.lower()
         refuses = "as an ai" in low or "cannot roleplay" in low or "i'm an ai" in low

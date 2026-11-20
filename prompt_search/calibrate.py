@@ -227,6 +227,16 @@ def judge_references(client: NRPClient, cfg: SearchCfg, judge_models: list[str])
     for p in sorted(REFS_DIR.glob("calib-*.yaml")):
         ref = yaml.safe_load(p.read_text())
         run_dir = p.parent / "_runs" / p.stem
+        # §13 idempotency: reuse refs already graded by the full panel —
+        # a retried calibration then spends only the missing judges.
+        try:
+            done = json.loads((run_dir / "grade" / "grade.json").read_text())
+        except Exception:  # noqa: BLE001
+            done = {}
+        if done and set(done.get("judges", [])) == set(judge_models):
+            results.append({"ref": ref, "grade": done,
+                            "calls": run_dir / "grade" / "judge_calls.jsonl"})
+            continue
         run_dir.mkdir(parents=True, exist_ok=True)
         (run_dir / "output.txt").write_text(ref["transcript"])
         env = __import__("os").environ.copy()

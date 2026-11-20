@@ -13,6 +13,7 @@ import os
 import shutil
 import subprocess
 import sys
+import time
 from dataclasses import dataclass, field
 from datetime import datetime
 from pathlib import Path
@@ -181,12 +182,19 @@ def evaluate_candidate(
     model: str | None = None,
     system_prompt_file: Path | None = None,
     stage: str | None = None,
+    budgets=None,
+    share: str | None = None,
 ) -> EvalResult:
     """Run a candidate over a set of tasks with one judge bucket and aggregate
     (spec §8.3): fitness = mean Grade score; dims = per-dimension means.
     Tasks run in a thread pool sized to the global concurrency cap — each
     runner/checker subprocess is internally sequential, so at most
-    cfg.concurrency NRP completions are in flight at once (DECISIONS.md D6)."""
+    cfg.concurrency NRP completions are in flight at once (DECISIONS.md D6).
+
+    With `budgets` + `share`, judge calls are spent per graded task (from the
+    main thread) instead of per sweep: a sweep aborted mid-way has already
+    banked its completed grades, and a retried sweep reuses them (§13) without
+    double-counting."""
     roster = load_roster()
     model = model or roster.subject
     if system_prompt_file is None:
@@ -201,9 +209,23 @@ def evaluate_candidate(
                     raise FileNotFoundError(f"no prompt file for {cand_id}")
                 system_prompt_file = found[0]
 
+    def _spend(grade: dict | None) -> None:
+        if budgets is not None and share and grade is not None \
+                and not grade.get("_reused"):
+            budgets.spend_eval(share, len(grade.get("judges", [])))
+
     def _one(task: Task) -> dict | None:
-        return run_task(cfg, task, cand_id, model, system_prompt_file, judges,
-                        eval_root=eval_root, stage=stage)
+        for attempt in (0, 1):  # one retry absorbs a transient task failure
+            try:
+                g = run_task(cfg, task, cand_id, model, system_prompt_file, judges,
+                             eval_root=eval_root, stage=stage)
+                if g is not None or attempt:
+                    return g
+            except Exception:
+                if attempt:
+                    raise
+                time.sleep(10)
+        return None
 
     workers = max(1, min(int(getattr(cfg, "concurrency", 4)), len(tasks)))
     if workers > 1 and len(tasks) > 1:
@@ -215,16 +237,22 @@ def evaluate_candidate(
             first_exc: Exception | None = None
             for fut in futures:
                 try:
-                    grades.append(fut.result())
+                    g = fut.result()
+                    _spend(g)
+                    grades.append(g)
                 except Exception as e:  # noqa: BLE001 — re-raised below
                     grades.append(None)
                     if first_exc is None:
                         first_exc = e
         if first_exc is not None:
-            # completed runs are already on disk and will be reused on retry
+            # completed (and already-spent) runs are on disk; a retry reuses them
             raise first_exc
     else:
-        grades = [_one(t) for t in tasks]
+        grades = []
+        for t in tasks:
+            g = _one(t)
+            _spend(g)
+            grades.append(g)
 
     per_task: dict[str, dict] = {}
     dims_acc: dict[str, list[float]] = {}

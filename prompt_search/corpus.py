@@ -164,7 +164,7 @@ def expand_seed(
     seed: Task,
     variants_per_seed: int,
     validator_model: str | None = None,
-    max_tokens: int = 4000,
+    max_tokens: int = 6000,
 ) -> list[dict]:
     """One generator call → variants; validation gate with one regenerate;
     second validation failure drops the variant (spec §7.4)."""
@@ -195,7 +195,7 @@ def expand_seed(
                     [{"role": "user", "content": vp}],
                     role_tag="validator",
                     temperature=0.0,
-                    max_tokens=200,
+                    max_tokens=4000,
                     context={"stage": "corpus", "purpose": "validate", "seed": seed.name},
                 )
                 return bool(out.get("accept"))
@@ -222,7 +222,7 @@ def expand_seed(
                         + yaml.safe_dump(v, sort_keys=False)}],
                     role_tag="gen",
                     temperature=1.0,
-                    max_tokens=2000,
+                    max_tokens=4000,
                 )
             except Exception:
                 continue

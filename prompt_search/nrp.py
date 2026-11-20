@@ -145,6 +145,17 @@ class NRPClient:
                     )
                 latency = time.time() - t0
                 text = resp.choices[0].message.content or ""
+                if not text.strip():
+                    # Reasoning models can burn the whole max_tokens budget on
+                    # reasoning and emit no content (finish_reason=length).
+                    # Never treat that as a success — the retried call re-rolls
+                    # the reasoning length (stochastic), and callers already
+                    # handle per-role retries (spec §8.2).
+                    fr = getattr(resp.choices[0], "finish_reason", "?")
+                    raise RuntimeError(
+                        f"empty completion (finish_reason={fr}, "
+                        f"max_tokens={max_tokens}; reasoning likely ate the "
+                        f"budget — raise the call-site max_tokens)")
                 usage = getattr(resp, "usage", None)
                 rec = CallRecord(
                     ts=time.time(),

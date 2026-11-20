@@ -57,7 +57,7 @@ class SearchContext:
         self.budgets.save(STATE_DIR / "ledger.json")
         self.archive.save(STATE_DIR / "archive.json")
 
-    def gen_chat(self, messages: list[dict], max_tokens: int = 4000,
+    def gen_chat(self, messages: list[dict], max_tokens: int = 6000,
                  temperature: float | None = None,
                  cand_id: str | None = None, purpose: str = "") -> str:
         roster = load_roster()
@@ -128,9 +128,8 @@ def run_tier_a(ctx: SearchContext, cand_id: str, share: str,
     ctx.budgets.enforce(share, sweep_cost(len(tasks), len(judges)))
     result = evaluate_candidate(ctx.client, ctx.cfg, cand_id, tasks, judges,
                                 model=model, system_prompt_file=system_prompt_file,
-                                stage=ctx.stage or share)
-    ctx.budgets.spend_eval(share, result.n_judge_calls)
-    ctx.budgets.spend_gen(share, sum(1 for _ in ()) or 0)
+                                stage=ctx.stage or share,
+                                budgets=ctx.budgets, share=share)
     ctx.save_state()
     return result
 
