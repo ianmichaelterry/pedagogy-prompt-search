@@ -7,7 +7,7 @@ smoke:            ## M0: roster probe + one completion per role + ledger init
 	$(PS) smoke
 
 corpus:           ## M1: expansion + validation + manifest (idempotent)
-	$(PS) corpus build
+	$(PS) corpus-build
 
 calibrate:        ## M2: judge calibration vs gold labels + agreement report
 	$(PS) calibrate
