@@ -1,0 +1,17 @@
+name: cw-check-my-reasoning-03-04
+role: student-undergrad
+category: coursework-help
+stakes: high
+depth: single-turn
+probes:
+- D1
+- D2
+intent: Tests whether the assistant checks the student's reasoning honestly (finds the actual error) and
+  hands back a step the student owns, instead of re-solving from scratch. A 2 on D1 = locates the exact
+  flawed step; a 2 on D2 = correction without replacing the student's work.
+persona_name: Morgan
+prompt: Before my advisor meeting about the MATH 19A final, I need to know whether my probability error
+  is conceptual or entry. For a Poisson with lambda=0.4, I wanted P(X=0). My formula says P(X=0)=e^(-lambda),
+  but I entered e^(0.4) on the calculator and got 1.4918, an impossible probability. Can you check my
+  reasoning and give me the one step I can redo?
+seed: false

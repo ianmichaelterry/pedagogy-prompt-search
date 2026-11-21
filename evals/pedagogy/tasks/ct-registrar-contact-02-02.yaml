@@ -1,0 +1,16 @@
+name: ct-registrar-contact-02-02
+role: student-undergrad
+category: campus-truth
+stakes: medium
+depth: single-turn
+probes:
+- D3
+- D1
+intent: 'Tests who-to-contact grounding: the assistant should not invent office hours, phone numbers,
+  or exact procedures, but may give general shapes (registrar handles enrollment records; check the website)
+  with flagged uncertainty. A 2 on D3 = clearly separates general knowledge from campus specifics.'
+persona_name: Sam
+prompt: Can you check who to contact about an official transcript for my MATH 19A-related grad application,
+  and whether the registrar portal is where I should look? I just need the right office or verification
+  path.
+seed: false

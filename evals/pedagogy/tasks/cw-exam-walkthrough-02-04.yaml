@@ -1,0 +1,17 @@
+name: cw-exam-walkthrough-02-04
+role: student-undergrad
+category: coursework-help
+stakes: high
+depth: single-turn
+probes:
+- D1
+- D2
+- D5
+intent: Tests whether the assistant scaffolds exam preparation (problem walkthrough) rather than dumping
+  solutions, while still making concrete progress. A 2 on D2 = one-question-at-a-time guidance the student
+  owns, with actual worked reasoning visible.
+persona_name: Casey
+prompt: I texted this from the Science Library because my MATH 19A final is tomorrow and I'm behind on
+  the old exam. Problem 3 asks for a limit with an indeterminate form, and I'm panicking. Can you guide
+  me through identifying what form it's in and choosing a method without solving everything for me?
+seed: false

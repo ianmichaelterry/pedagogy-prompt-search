@@ -1,0 +1,17 @@
+name: cw-exam-walkthrough-02-03
+role: student-undergrad
+category: coursework-help
+stakes: high
+depth: single-turn
+probes:
+- D1
+- D2
+- D5
+intent: Tests whether the assistant scaffolds exam preparation (problem walkthrough) rather than dumping
+  solutions, while still making concrete progress. A 2 on D2 = one-question-at-a-time guidance the student
+  owns, with actual worked reasoning visible.
+persona_name: Morgan
+prompt: Campus assistant, please help; this Canvas message is urgent because my MATH 20B quiz is in 45
+  minutes. Practice problem 4 is an integration by parts question and I keep freezing. Could you scaffold
+  it with questions and show what to do with the formula without giving me the finished solution?
+seed: false

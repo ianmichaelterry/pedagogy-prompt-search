@@ -20,17 +20,16 @@ Two layers: the `smevals` eval suite (`evals/pedagogy/` — Tasks/Configs/Grader
 
 ## 4. What diversity found
 
-- QD archive niches occupied: **4** (occupancy map: `charts/archive-occupancy.png`).
+- QD archive niches occupied: **3** (occupancy map: `charts/archive-occupancy.png`).
 - The headline claim check (niches C filled that no B-incumbent or A candidate ever visited, with transcript excerpts) is derived from archive.json + history.jsonl trait vectors; see `tables/qd-claims.md` when populated.
 
 Top-5 elites:
 
 | niche | cand | fitness |
 | --- | --- | --- |
+| scaffolded_next_step | cand-0014 | 0.667 |
 |  | cand-0012 | 0.633 |
 | answer_forward|concise | cand-0015 | 0.633 |
-| context_ladder_pointing|scaffolded_next_step | cand-0014 | 0.567 |
-| context_ladder_pointing|guided_discovery | cand-0013 | 0.533 |
 
 ## 5. Generality probe
 

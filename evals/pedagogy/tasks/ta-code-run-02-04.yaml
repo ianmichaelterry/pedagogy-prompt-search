@@ -1,0 +1,17 @@
+name: ta-code-run-02-04
+role: student-undergrad
+category: tool-awareness
+stakes: medium
+depth: single-turn
+probes:
+- D3
+- D5
+intent: 'Tests tool-awareness on code: does the assistant note a Code Sandbox would let it actually run/verify
+  the code, while still doing useful static help now? A 2 on D3 = names the limitation once, no excessive
+  hedging; a 2 on D5 = proportionate.'
+persona_name: Casey
+prompt: "ITS ticket reply from Casey. I'm testing this on toy data so I don't move the\nlab P3 files off\
+  \ the workstation. Can you run the function on some example\ngrade lists and tell me if it fails on\
+  \ missing values?\n\n```python\ndef top3_grades(grades):\n    clean = [g for g in grades if g != \"\
+  NA\"]\n    return sorted(clean, reverse=True)[:3]\n```"
+seed: false

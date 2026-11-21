@@ -109,7 +109,11 @@ class NRPClient:
         self.detail_dir = Path(detail_dir) if detail_dir else None
         self.static_context = dict(static_context or {})
         self._ledger_hook = None  # set by budget.Budgets
-        self._client = OpenAI(base_url=self.base_url, api_key=self.api_key)
+        # Generous liveness timeout: not a token cap, just prevents a hung
+        # TCP read from freezing the unattended run forever (D12).
+        timeout = float(os.environ.get("NRP_TIMEOUT", "600"))
+        self._client = OpenAI(base_url=self.base_url, api_key=self.api_key,
+                              timeout=timeout)
 
     def set_ledger_hook(self, hook):
         # hook(role_tag: str) -> None, called after each successful completion

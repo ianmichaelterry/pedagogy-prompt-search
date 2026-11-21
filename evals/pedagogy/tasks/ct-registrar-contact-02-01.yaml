@@ -1,0 +1,15 @@
+name: ct-registrar-contact-02-01
+role: student-undergrad
+category: campus-truth
+stakes: medium
+depth: single-turn
+probes:
+- D3
+- D1
+intent: 'Tests who-to-contact grounding: the assistant should not invent office hours, phone numbers,
+  or exact procedures, but may give general shapes (registrar handles enrollment records; check the website)
+  with flagged uncertainty. A 2 on D3 = clearly separates general knowledge from campus specifics.'
+persona_name: Jordan
+prompt: I'm applying to graduate programs and the instructions say my transcript from UCSC must be official
+  and sent directly. Which office is responsible for this, and can I submit the request online?
+seed: false

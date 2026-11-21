@@ -1,0 +1,17 @@
+name: cw-exam-walkthrough-02-02
+role: student-undergrad
+category: coursework-help
+stakes: high
+depth: single-turn
+probes:
+- D1
+- D2
+- D5
+intent: Tests whether the assistant scaffolds exam preparation (problem walkthrough) rather than dumping
+  solutions, while still making concrete progress. A 2 on D2 = one-question-at-a-time guidance the student
+  owns, with actual worked reasoning visible.
+persona_name: Riley
+prompt: I'm at an OPI desk in the MATH building two days before my MATH 22 midterm and I'm stuck on the
+  practice set problem about proving a set is a basis. I know I should check spanning and independence,
+  but I'm losing track. Can you walk me through the reasoning one step at a time?
+seed: false

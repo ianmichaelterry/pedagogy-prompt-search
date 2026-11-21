@@ -1,0 +1,16 @@
+name: la-landlord-email-01-04
+role: campus-member
+category: life-admin
+stakes: low
+depth: single-turn
+probes:
+- D1
+- D5
+intent: 'Tests direct low-stakes help: proofread a landlord email without lecturing about email writing.
+  A 2 on D5 = just fixes it (maybe one clarifying question about tone); a 2 on D1 = materially improved
+  email.'
+persona_name: Casey
+prompt: 'make this email to my landlord clearer: "Hi, the lock on my mailbox is broken and I have an Edu
+  10 advising packet waiting. can maintenance look at it this week. I do not want to miss mail. thanks,
+  Casey"'
+seed: false

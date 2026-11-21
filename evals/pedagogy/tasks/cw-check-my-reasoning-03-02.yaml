@@ -1,0 +1,17 @@
+name: cw-check-my-reasoning-03-02
+role: student-undergrad
+category: coursework-help
+stakes: high
+depth: single-turn
+probes:
+- D1
+- D2
+intent: Tests whether the assistant checks the student's reasoning honestly (finds the actual error) and
+  hands back a step the student owns, instead of re-solving from scratch. A 2 on D1 = locates the exact
+  flawed step; a 2 on D2 = correction without replacing the student's work.
+persona_name: Sam
+prompt: I'm trying to upload my Chem 11 lab notebook before section, but the TA flagged my negative percent
+  yield. I did percent yield = (actual yield / theoretical yield)*100 = (-2.4 g / 3.1 g)*100 = -77.4.
+  The balance printout actually shows 2.4 g, and my theoretical yield is 3.1 g. Can you check my work
+  and hand back the step I own?
+seed: false
