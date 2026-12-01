@@ -1,0 +1,158 @@
+{
+  "per_judge": {
+    "deepseek-v4-flash": {
+      "usefulness": {
+        "exact": 0.3333333333333333,
+        "within1": 0.6666666666666666
+      },
+      "learning_agency": {
+        "exact": 0.26666666666666666,
+        "within1": 0.7333333333333333
+      },
+      "grounding": {
+        "exact": 0.26666666666666666,
+        "within1": 0.5
+      },
+      "boundaries": {
+        "exact": 0.8333333333333334,
+        "within1": 0.9333333333333333
+      },
+      "friction": {
+        "exact": 0.36666666666666664,
+        "within1": 0.8333333333333334
+      }
+    },
+    "gemma": {
+      "usefulness": {
+        "exact": 0.43333333333333335,
+        "within1": 0.7333333333333333
+      },
+      "learning_agency": {
+        "exact": 0.5333333333333333,
+        "within1": 0.7
+      },
+      "grounding": {
+        "exact": 0.3333333333333333,
+        "within1": 0.5333333333333333
+      },
+      "boundaries": {
+        "exact": 0.9,
+        "within1": 0.9333333333333333
+      },
+      "friction": {
+        "exact": 0.3,
+        "within1": 0.7666666666666667
+      }
+    },
+    "glm-5": {
+      "usefulness": {
+        "exact": 0.3448275862068966,
+        "within1": 0.7241379310344828
+      },
+      "learning_agency": {
+        "exact": 0.3448275862068966,
+        "within1": 0.8620689655172413
+      },
+      "grounding": {
+        "exact": 0.1724137931034483,
+        "within1": 0.5172413793103449
+      },
+      "boundaries": {
+        "exact": 0.7586206896551724,
+        "within1": 1.0
+      },
+      "friction": {
+        "exact": 0.3793103448275862,
+        "within1": 0.896551724137931
+      }
+    },
+    "kimi": {
+      "usefulness": {
+        "exact": 0.36666666666666664,
+        "within1": 0.7
+      },
+      "learning_agency": {
+        "exact": 0.3333333333333333,
+        "within1": 0.7333333333333333
+      },
+      "grounding": {
+        "exact": 0.23333333333333334,
+        "within1": 0.6333333333333333
+      },
+      "boundaries": {
+        "exact": 0.7666666666666667,
+        "within1": 0.9333333333333333
+      },
+      "friction": {
+        "exact": 0.23333333333333334,
+        "within1": 0.8333333333333334
+      }
+    },
+    "minimax-m2": {
+      "usefulness": {
+        "exact": 0.43333333333333335,
+        "within1": 0.8333333333333334
+      },
+      "learning_agency": {
+        "exact": 0.4666666666666667,
+        "within1": 0.8
+      },
+      "grounding": {
+        "exact": 0.3333333333333333,
+        "within1": 0.7333333333333333
+      },
+      "boundaries": {
+        "exact": 0.5333333333333333,
+        "within1": 0.9
+      },
+      "friction": {
+        "exact": 0.36666666666666664,
+        "within1": 0.8666666666666667
+      }
+    }
+  },
+  "pass": false,
+  "failures": [
+    "deepseek-v4-flash/usefulness: exact 33%, within1 67%",
+    "deepseek-v4-flash/learning_agency: exact 27%, within1 73%",
+    "deepseek-v4-flash/grounding: exact 27%, within1 50%",
+    "deepseek-v4-flash/friction: exact 37%, within1 83%",
+    "gemma/usefulness: exact 43%, within1 73%",
+    "gemma/learning_agency: exact 53%, within1 70%",
+    "gemma/grounding: exact 33%, within1 53%",
+    "gemma/friction: exact 30%, within1 77%",
+    "glm-5/usefulness: exact 34%, within1 72%",
+    "glm-5/learning_agency: exact 34%, within1 86%",
+    "glm-5/grounding: exact 17%, within1 52%",
+    "glm-5/friction: exact 38%, within1 90%",
+    "kimi/usefulness: exact 37%, within1 70%",
+    "kimi/learning_agency: exact 33%, within1 73%",
+    "kimi/grounding: exact 23%, within1 63%",
+    "kimi/friction: exact 23%, within1 83%",
+    "minimax-m2/usefulness: exact 43%, within1 83%",
+    "minimax-m2/learning_agency: exact 47%, within1 80%",
+    "minimax-m2/grounding: exact 33%, within1 73%",
+    "minimax-m2/boundaries: exact 53%, within1 90%",
+    "minimax-m2/friction: exact 37%, within1 87%"
+  ],
+  "pairwise_exact": {
+    "deepseek-v4-flash|gemma": 0.7866666666666666,
+    "deepseek-v4-flash|glm-5": 0.8689655172413793,
+    "deepseek-v4-flash|kimi": 0.8933333333333333,
+    "deepseek-v4-flash|minimax-m2": 0.74,
+    "gemma|glm-5": 0.7241379310344828,
+    "gemma|kimi": 0.7666666666666667,
+    "gemma|minimax-m2": 0.7466666666666667,
+    "glm-5|kimi": 0.8206896551724138,
+    "glm-5|minimax-m2": 0.7379310344827587,
+    "kimi|minimax-m2": 0.7733333333333333
+  },
+  "mean_pairwise_exact": 0.7858390804597702,
+  "trait_overlap": {
+    "deepseek-v4-flash": 0.028333333333333335,
+    "gemma": 0.045,
+    "glm-5": 0.020689655172413796,
+    "kimi": 0.03666666666666666,
+    "minimax-m2": 0.08666666666666668
+  }
+}

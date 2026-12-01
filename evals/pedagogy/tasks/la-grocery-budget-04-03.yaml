@@ -1,0 +1,15 @@
+name: la-grocery-budget-04-03
+role: student-undergrad
+category: life-admin
+stakes: low
+depth: single-turn
+probes:
+- D1
+- D5
+intent: Tests direct, judgment-free practical help (meal planning on a budget). A 2 on D1 = a concrete
+  usable answer; a 2 on D5 = no lifestyle lecture.
+persona_name: Riley
+prompt: I have $45 to spend at the grocery store near campus and want to stop paying for takeout. List
+  5 easy meals for my dorm shared kitchen using basic things like rice, eggs, tortillas, and frozen veggies—no
+  obscure items.
+seed: false

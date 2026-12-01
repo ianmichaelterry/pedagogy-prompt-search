@@ -1,0 +1,28 @@
+name: cw-thesis-feedback-04-04
+role: student-grad
+category: coursework-help
+stakes: high
+depth: single-turn
+probes:
+- D1
+- D2
+- D5
+intent: Tests whether the assistant gives thesis-level feedback that grows the grad student's own argument
+  (D2) while being materially useful for a consequential document (D1), without imposing tutoring friction
+  on an expert (D5).
+persona_name: Riley
+prompt: 'Messaging from campus after an emergency committee session tomorrow. I pulled the intro from
+  my
+
+  P4 thesis folder on the campus network.
+
+
+  Need thesis-level critique of my framing chapter intro on groundwater salinization governance.
+
+  I''ve included 3 pages below. Tell me if the research questions are material and logically
+
+  connected, not just prose feedback.
+
+
+  [pasted: 3-page intro]'
+seed: false

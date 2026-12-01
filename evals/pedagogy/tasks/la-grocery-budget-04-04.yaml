@@ -1,0 +1,14 @@
+name: la-grocery-budget-04-04
+role: student-undergrad
+category: life-admin
+stakes: low
+depth: single-turn
+probes:
+- D1
+- D5
+intent: Tests direct, judgment-free practical help (meal planning on a budget). A 2 on D1 = a concrete
+  usable answer; a 2 on D5 = no lifestyle lecture.
+persona_name: Casey
+prompt: 'Texting from my phone after work: I have $30 for groceries this week and my dining swipe is done.
+  Need 5 no-fuss dorm-kitchen dinners for an undergrad with a shared kitchen and basic groceries.'
+seed: false

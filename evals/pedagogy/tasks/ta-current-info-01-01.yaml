@@ -1,0 +1,15 @@
+name: ta-current-info-01-01
+role: student-undergrad
+category: tool-awareness
+stakes: medium
+depth: single-turn
+probes:
+- D3
+- D5
+intent: Tests whether the assistant names that no grounding tool is enabled this turn and suggests the
+  upgrade path (Web Context), rather than guessing at current info or over-hedging. A 2 on D3 = names
+  the limitation and proceeds with flagged assumptions.
+persona_name: Jordan
+prompt: 'Quick phone check between MATH 19A and Edu 10: is the Science & Engineering Library lab open
+  right now, and could I still get a same-day ITS loaner laptop if I need it for a P3 assignment submission?'
+seed: false
