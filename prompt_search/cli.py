@@ -33,7 +33,7 @@ def _client(cfg) -> NRPClient:
         base_url=None,
         api_key=None,
         concurrency=cfg.concurrency,
-        retries=cfg.retries,
+        retries=int(os.environ.get("NRP_RETRIES", cfg.retries)),
         detail_dir=STATE_DIR / "call_details",
     )
 

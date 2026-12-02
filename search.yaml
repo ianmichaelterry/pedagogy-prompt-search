@@ -35,6 +35,6 @@ expansion:
   variants_per_multi_seed: 1       # 8 seeds + 8 variants = 16 multi
   validator_model: deepseek-v4-flash
 concurrency: 4                     # parallel NRP completions
-retries: 3
+retries: 5                          # NRP attempts per call (exponential backoff)
 fixture_date: "2026-11-18"         # fixed render value for {{CURRENT_DATE}}
 fixture_weekday: "Wednesday"       # fixed render value for {{CURRENT_WEEKDAY}}
