@@ -1,6 +1,7 @@
 # Method A — independent rewrites, no evaluation feedback (spec §10.1).
 from __future__ import annotations
 
+import json
 import random
 import sys
 

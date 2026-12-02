@@ -1,4 +1,4 @@
-corpus_version: corpus-3
+corpus_version: corpus-4
 seed: 42
 splits:
   probe_24:
@@ -128,4 +128,4 @@ splits:
   - mt-confusion-persistence-01
   - mt-gating-escalation-02
   - mt-rubric-surfacing-02
-created_at: '2026-12-01T23:02:49'
+created_at: '2026-12-01T23:47:25'
