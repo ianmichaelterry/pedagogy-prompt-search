@@ -37,15 +37,42 @@ def generate_one(ctx: SearchContext, exemplar_ix: int, cand_id: str | None = Non
                          purpose="generate", cand_id=cand_id).strip()
 
 
+def _evaluated_ids(ctx: SearchContext, method: str = "independent") -> set[str]:
+    """Set of candidate ids already recorded as evaluated for this method."""
+    ids: set[str] = set()
+    if not ctx.history_path.exists():
+        return ids
+    for line in ctx.history_path.read_text().splitlines():
+        if not line.strip():
+            continue
+        try:
+            rec = json.loads(line)
+        except json.JSONDecodeError:
+            continue
+        if rec.get("method") == method and rec.get("decision") == "evaluated":
+            ids.add(rec.get("cand_id", ""))
+    return ids
+
+
 def run(ctx: SearchContext, share: str = "method-a") -> list[dict]:
     """Independent rewrites until the method's eval share is spent (~72 judge
-    calls per candidate → ~60 candidates at 5500 budget)."""
+    calls per candidate → ~60 candidates at 5500 budget).
+
+    Resumable: skips candidates already recorded in history.jsonl and resumes
+    the id counter from existing candidate files (spec §13)."""
     records: list[dict] = []
     target = ctx.cfg.methods.candidates_target
     exemplar_ix = 0
     iteration = 0
+    already = _evaluated_ids(ctx)
     while iteration < target:
         cand_id = ctx.mint_id()
+        # A previously evaluated candidate (e.g. from an interrupted run) is
+        # reused, not regenerated/regraded.
+        if cand_id in already:
+            iteration += 1
+            exemplar_ix += 1
+            continue
         prompt_text = generate_one(ctx, exemplar_ix, cand_id=cand_id)
         exemplar_ix += 1
         write_candidate(cand_id, prompt_text)

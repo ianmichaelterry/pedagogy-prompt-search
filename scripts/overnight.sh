@@ -32,8 +32,9 @@ run_stage() {  # run_stage <name> <retries> <cmd...>
     rc=$?
     log "STAGE $name attempt $n END rc=$rc elapsed=$((SECONDS - start))s"
     [ "$rc" -eq 0 ] && return 0
-    # stages are resumable: retry re-enters and reuses graded runs
-    sleep 30
+    # stages are resumable: retry re-enters and reuses graded runs.
+    # Longer pauses after NRP connection blips give the endpoint time to recover.
+    sleep $(( 60 + n * 60 ))
   done
   log "STAGE $name FAILED after $retries attempts (rc=$rc) — continuing"
   return "$rc"

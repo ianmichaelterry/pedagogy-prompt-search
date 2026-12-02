@@ -4,6 +4,8 @@
 
 ## 1. Executive summary for BayLeaf maintainers
 
+> ⚠️ **JUDGE CALIBRATION FAILED** — threshold (≥60% exact / ≥90% within-1 per judge×dimension, ≥55% inter-judge) was not met. The run continued past it (DECISIONS.md D8); treat all scores as uncalibrated and see `calibration.md` on the site.
+
 - No held-out final evaluation found yet — run `make finaleval` first.
 
 ## 2. What we built

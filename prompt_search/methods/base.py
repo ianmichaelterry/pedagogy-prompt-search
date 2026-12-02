@@ -35,6 +35,11 @@ class SearchContext:
     archive: Archive = field(default_factory=Archive)
     stage: str = ""  # labels every call's context (site navigation + ledger)
 
+    def __post_init__(self):
+        # Resume id counter from existing candidates so a restarted search
+        # does not overwrite previously generated candidate files.
+        self.counter = max(self.counter, _max_cand_counter())
+
     def mint_id(self) -> str:
         self.counter += 1
         return f"cand-{self.counter:04d}"
@@ -68,6 +73,20 @@ class SearchContext:
             context["config"] = cand_id  # site joins calls → candidate pages
         return self.client.chat(roster.generator, messages, role_tag="gen",
                                 temperature=temp, context=context)
+
+
+def _max_cand_counter() -> int:
+    """Largest cand-NNNN counter seen in prompts/candidates/*.md."""
+    d = EVAL_ROOT / "prompts" / "candidates"
+    if not d.exists():
+        return 0
+    max_n = 0
+    for p in d.glob("cand-*.md"):
+        # stems: cand-NNNN or cand-NNNN-suffix (e.g. final-cand-NNNN handled below)
+        parts = p.stem.split("-")
+        if len(parts) >= 2 and parts[1].isdigit():
+            max_n = max(max_n, int(parts[1]))
+    return max_n
 
 
 def category_summary() -> str:

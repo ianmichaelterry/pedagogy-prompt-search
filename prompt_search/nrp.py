@@ -16,6 +16,7 @@ from __future__ import annotations
 import hashlib
 import json
 import os
+import random
 import threading
 import time
 import uuid
@@ -24,6 +25,7 @@ from pathlib import Path
 from typing import Any
 
 from openai import OpenAI
+from openai import APIConnectionError, APITimeoutError, RateLimitError, InternalServerError
 
 ROLE_TAGS = ("subject", "judge", "gen", "usersim", "validator")
 
@@ -94,7 +96,7 @@ class NRPClient:
         base_url: str | None = None,
         api_key: str | None = None,
         concurrency: int = 4,
-        retries: int = 3,
+        retries: int | None = None,
         call_log: str | Path | None = None,
         detail_dir: str | Path | None = None,
         static_context: dict | None = None,
@@ -103,7 +105,10 @@ class NRPClient:
             "NRP_BASE_URL", "https://ellm.nrp-nautilus.io/v1"
         )
         self.api_key = api_key or os.environ.get("NRP_API_KEY", "")
-        self.retries = max(1, retries)
+        # Hardened retry policy for unattended runs: 5 attempts with
+        # exponential backoff + jitter. Override via NRP_RETRIES.
+        self.retries = max(1, retries if retries is not None
+                           else int(os.environ.get("NRP_RETRIES", "5")))
         self._sem = threading.Semaphore(max(1, concurrency))
         self.call_log = Path(call_log) if call_log else None
         self.detail_dir = Path(detail_dir) if detail_dir else None
@@ -133,7 +138,8 @@ class NRPClient:
         context: dict | None = None,
     ) -> str:
         assert role_tag in ROLE_TAGS, role_tag
-        delays = [2, 8, 32][: self.retries]
+        # Exponential backoff with full jitter: 2, 8, 32, 60, 120, 180, 300s.
+        base_delays = [2, 8, 32, 60, 120, 180, 300]
         call_id = f"{role_tag}-{uuid.uuid4().hex[:12]}"
         ctx = {**self.static_context, **_env_context(), **(context or {})}
         last_err: Exception | None = None
@@ -191,9 +197,28 @@ class NRPClient:
                 self._log_failure(call_id, model, role_tag, attempt, ctx, e)
                 if attempt == self.retries - 1:
                     break
-                # NRP flakiness: retry everything (spec §6.2 backoff)
-                time.sleep(delays[min(attempt, len(delays) - 1)])
+                # Retry only transient/transport failures and empty completions;
+                # fail fast on authentication or malformed-request errors.
+                if not self._is_retryable(e):
+                    break
+                delay = base_delays[min(attempt, len(base_delays) - 1)]
+                # Full jitter avoids thundering herd after an endpoint blip.
+                delay = random.uniform(0.5, 1.0) * delay
+                time.sleep(delay)
         raise RuntimeError(f"NRP call failed after {self.retries} attempts: {last_err}")
+
+    @staticmethod
+    def _is_retryable(err: Exception) -> bool:
+        """True for transport, timeout, rate-limit, server, and empty-completion
+        errors; false for auth and malformed-request errors."""
+        if isinstance(err, (APIConnectionError, APITimeoutError)):
+            return True
+        if isinstance(err, (RateLimitError, InternalServerError)):
+            return True
+        msg = str(err).lower()
+        retryable = ("connection", "timeout", "empty completion", "network",
+                     "503", "502", "504", "429", "reset", "refused")
+        return any(k in msg for k in retryable)
 
     # ------------------------------------------------------------- logging
     def _log_success(self, rec: CallRecord) -> None:
