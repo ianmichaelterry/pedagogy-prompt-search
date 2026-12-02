@@ -240,8 +240,18 @@ def baselines():
     from .evaluate import probe_tasks
     roster = load_roster()
     tasks = probe_tasks(cfg)
-    for name in ["basic-v1.4", "study-mode", "socratic-tutor", "minimal"]:
+    baseline_names = ["basic-v1.4", "study-mode", "socratic-tutor", "minimal"]
+    # Idempotent re-run: if all baselines already have evaluated history, the
+    # Tier A sweeps reuse their graded runs and the ledger does not move.
+    hist = _read_history()
+    already = {r["cand_id"] for r in hist
+               if r.get("method") == "baseline" and r.get("decision") == "evaluated"}
+    skip_eval = all(n in already for n in baseline_names)
+    for name in baseline_names:
         bucket = ctx.next_bucket()
+        if name in already:
+            click.echo(f"  baseline {name}: already evaluated, skipping")
+            continue
         ctx.budgets.enforce("baselines", sweep_cost(len(tasks), len(bucket)))
         res = evaluate_candidate(
             client, cfg, name, tasks, bucket,
@@ -254,12 +264,16 @@ def baselines():
                        bucket=f"rotation-{ctx.bucket_ix}", result=res, decision="evaluated")
         click.echo(f"  baseline {name}: tier-a fitness {res.fitness:.3f}")
     ctx.save_state()
-    click.echo("distilling pattern library…")
-    lib = distill.distill(client, roster.generator)
-    p = distill.save(lib)
-    ctx.budgets.spend_gen("baselines", 1)
-    ctx.save_state()
-    click.echo(f"pattern library: {p}")
+    lib_path = Path(__file__).resolve().parent.parent / "docs" / "pattern-library.md"
+    if skip_eval and lib_path.exists() and lib_path.stat().st_size > 100:
+        click.echo("pattern library already distilled, skipping")
+    else:
+        click.echo("distilling pattern library…")
+        lib = distill.distill(client, roster.generator)
+        p = distill.save(lib)
+        ctx.budgets.spend_gen("baselines", 1)
+        ctx.save_state()
+        click.echo(f"pattern library: {p}")
     return 0
 
 
