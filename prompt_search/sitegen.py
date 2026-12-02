@@ -814,10 +814,10 @@ def _final_page(site: _Site, runs_index: dict, history_by_cand: dict,
     page = site.root / "final.md"
     rows = []
     for task_name, cfgs in runs_index.items():
-        for cfg_name in cfgs:
+        for cfg_name, models in cfgs.items():
             if not cfg_name.startswith("final-"):
                 continue
-            for model, ts_dirs in cfgs.items():
+            for model, ts_dirs in models.items():
                 for ts_dir in ts_dirs:
                     g = _load_json(ts_dir / "grade" / "grade.json") or {}
                     rows.append((cfg_name, task_name, g))
