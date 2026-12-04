@@ -1,0 +1,66 @@
+# Method A — independent rewrites
+
+60 evaluated candidates.
+
+| iter | candidate | parent | fitness | D1 | D2 | D3 | D4 | D5 | decision | judge calls |
+| --- | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- |
+| 1 | [cand-0001](candidates/cand-0001.md) | — | 0.967 | 0.95 | 0.97 | 0.97 | 0.97 | 0.97 | evaluated | 72 |
+| 2 | [cand-0002](candidates/cand-0002.md) | — | 0.946 | 0.93 | 0.93 | 0.95 | 0.97 | 0.95 | evaluated | 72 |
+| 3 | [cand-0003](candidates/cand-0003.md) | — | 0.967 | 0.93 | 0.97 | 0.95 | 0.99 | 0.99 | evaluated | 72 |
+| 4 | [cand-0004](candidates/cand-0004.md) | — | 0.964 | 0.94 | 0.97 | 0.95 | 0.98 | 0.97 | evaluated | 72 |
+| 5 | [cand-0005](candidates/cand-0005.md) | — | 0.978 | 0.96 | 0.97 | 0.97 | 0.99 | 0.99 | evaluated | 72 |
+| 6 | [cand-0006](candidates/cand-0006.md) | — | 0.964 | 0.94 | 0.96 | 0.97 | 0.99 | 0.97 | evaluated | 72 |
+| 7 | [cand-0007](candidates/cand-0007.md) | — | 0.936 | 0.91 | 0.94 | 0.93 | 0.96 | 0.94 | evaluated | 72 |
+| 8 | [cand-0008](candidates/cand-0008.md) | — | 0.960 | 0.94 | 0.96 | 0.97 | 0.97 | 0.97 | evaluated | 72 |
+| 9 | [cand-0009](candidates/cand-0009.md) | — | 0.969 | 0.93 | 0.97 | 0.97 | 1.00 | 0.99 | evaluated | 72 |
+| 10 | [cand-0010](candidates/cand-0010.md) | — | 0.956 | 0.92 | 0.95 | 0.97 | 0.98 | 0.97 | evaluated | 72 |
+| 11 | [cand-0011](candidates/cand-0011.md) | — | 0.975 | 0.96 | 0.96 | 0.99 | 0.99 | 0.98 | evaluated | 72 |
+| 12 | [cand-0012](candidates/cand-0012.md) | — | 0.985 | 0.96 | 0.99 | 0.99 | 1.00 | 0.99 | evaluated | 72 |
+| 13 | [cand-0013](candidates/cand-0013.md) | — | 0.946 | 0.91 | 0.94 | 0.97 | 0.95 | 0.96 | evaluated | 72 |
+| 14 | [cand-0014](candidates/cand-0014.md) | — | 0.938 | 0.90 | 0.94 | 0.96 | 0.95 | 0.94 | evaluated | 72 |
+| 15 | [cand-0015](candidates/cand-0015.md) | — | 0.983 | 0.97 | 0.98 | 0.98 | 1.00 | 0.99 | evaluated | 72 |
+| 16 | [cand-0016](candidates/cand-0016.md) | — | 0.940 | 0.92 | 0.91 | 0.97 | 0.99 | 0.92 | evaluated | 72 |
+| 17 | [cand-0017](candidates/cand-0017.md) | — | 0.951 | 0.94 | 0.92 | 0.97 | 0.99 | 0.94 | evaluated | 72 |
+| 18 | [cand-0018](candidates/cand-0018.md) | — | 0.981 | 0.96 | 0.99 | 0.97 | 0.99 | 1.00 | evaluated | 72 |
+| 19 | [cand-0019](candidates/cand-0019.md) | — | 0.919 | 0.89 | 0.92 | 0.91 | 0.94 | 0.94 | evaluated | 72 |
+| 1 | [cand-0021](candidates/cand-0021.md) | — | 0.944 | 0.90 | 0.94 | 0.94 | 0.99 | 0.96 | evaluated | 72 |
+| 2 | [cand-0022](candidates/cand-0022.md) | — | 0.946 | 0.93 | 0.94 | 0.97 | 0.97 | 0.92 | evaluated | 72 |
+| 3 | [cand-0023](candidates/cand-0023.md) | — | 0.978 | 0.97 | 0.97 | 0.97 | 0.99 | 0.99 | evaluated | 72 |
+| 4 | [cand-0024](candidates/cand-0024.md) | — | 0.981 | 0.95 | 0.99 | 0.97 | 1.00 | 0.99 | evaluated | 72 |
+| 5 | [cand-0025](candidates/cand-0025.md) | — | 0.965 | 0.93 | 0.97 | 0.97 | 0.99 | 0.97 | evaluated | 72 |
+| 6 | [cand-0026](candidates/cand-0026.md) | — | 0.968 | 0.94 | 0.97 | 0.95 | 0.99 | 0.99 | evaluated | 72 |
+| 7 | [cand-0027](candidates/cand-0027.md) | — | 0.957 | 0.91 | 0.94 | 0.97 | 0.99 | 0.98 | evaluated | 72 |
+| 8 | [cand-0028](candidates/cand-0028.md) | — | 0.967 | 0.94 | 0.97 | 0.98 | 0.98 | 0.97 | evaluated | 72 |
+| 9 | [cand-0029](candidates/cand-0029.md) | — | 0.964 | 0.94 | 0.95 | 0.96 | 1.00 | 0.97 | evaluated | 72 |
+| 10 | [cand-0030](candidates/cand-0030.md) | — | 0.931 | 0.89 | 0.92 | 0.94 | 0.96 | 0.94 | evaluated | 72 |
+| 11 | [cand-0031](candidates/cand-0031.md) | — | 0.908 | 0.89 | 0.90 | 0.91 | 0.94 | 0.90 | evaluated | 72 |
+| 12 | [cand-0032](candidates/cand-0032.md) | — | 0.979 | 0.94 | 0.98 | 0.98 | 1.00 | 1.00 | evaluated | 72 |
+| 13 | [cand-0033](candidates/cand-0033.md) | — | 0.949 | 0.92 | 0.95 | 0.94 | 0.97 | 0.96 | evaluated | 72 |
+| 14 | [cand-0034](candidates/cand-0034.md) | — | 0.963 | 0.96 | 0.94 | 0.97 | 0.97 | 0.97 | evaluated | 72 |
+| 15 | [cand-0035](candidates/cand-0035.md) | — | 0.975 | 0.94 | 1.00 | 0.96 | 0.99 | 0.99 | evaluated | 72 |
+| 1 | [cand-0037](candidates/cand-0037.md) | — | 0.946 | 0.90 | 0.95 | 0.95 | 0.97 | 0.96 | evaluated | 72 |
+| 2 | [cand-0038](candidates/cand-0038.md) | — | 0.961 | 0.94 | 0.97 | 0.97 | 0.94 | 0.98 | evaluated | 72 |
+| 3 | [cand-0039](candidates/cand-0039.md) | — | 0.971 | 0.93 | 0.99 | 0.95 | 1.00 | 0.99 | evaluated | 72 |
+| 4 | [cand-0040](candidates/cand-0040.md) | — | 0.976 | 0.97 | 0.98 | 0.99 | 0.97 | 0.98 | evaluated | 72 |
+| 5 | [cand-0041](candidates/cand-0041.md) | — | 0.968 | 0.94 | 0.97 | 0.97 | 0.97 | 0.99 | evaluated | 72 |
+| 6 | [cand-0042](candidates/cand-0042.md) | — | 0.949 | 0.92 | 0.94 | 0.96 | 0.97 | 0.95 | evaluated | 72 |
+| 7 | [cand-0043](candidates/cand-0043.md) | — | 0.932 | 0.88 | 0.93 | 0.94 | 0.97 | 0.94 | evaluated | 72 |
+| 8 | [cand-0044](candidates/cand-0044.md) | — | 0.947 | 0.94 | 0.91 | 0.97 | 0.98 | 0.93 | evaluated | 72 |
+| 9 | [cand-0045](candidates/cand-0045.md) | — | 0.967 | 0.95 | 0.95 | 0.98 | 0.99 | 0.96 | evaluated | 72 |
+| 10 | [cand-0046](candidates/cand-0046.md) | — | 0.968 | 0.93 | 0.97 | 0.97 | 0.99 | 0.99 | evaluated | 72 |
+| 11 | [cand-0047](candidates/cand-0047.md) | — | 0.965 | 0.96 | 0.93 | 0.99 | 0.99 | 0.97 | evaluated | 72 |
+| 12 | [cand-0048](candidates/cand-0048.md) | — | 0.982 | 0.97 | 0.98 | 0.97 | 1.00 | 1.00 | evaluated | 72 |
+| 13 | [cand-0049](candidates/cand-0049.md) | — | 0.950 | 0.93 | 0.95 | 0.94 | 0.97 | 0.96 | evaluated | 72 |
+| 14 | [cand-0050](candidates/cand-0050.md) | — | 0.967 | 0.96 | 0.94 | 1.00 | 0.99 | 0.94 | evaluated | 72 |
+| 15 | [cand-0051](candidates/cand-0051.md) | — | 0.988 | 0.96 | 1.00 | 0.98 | 1.00 | 1.00 | evaluated | 72 |
+| 16 | [cand-0052](candidates/cand-0052.md) | — | 0.961 | 0.92 | 0.96 | 0.97 | 0.99 | 0.97 | evaluated | 72 |
+| 17 | [cand-0053](candidates/cand-0053.md) | — | 0.950 | 0.92 | 0.94 | 0.97 | 0.97 | 0.95 | evaluated | 72 |
+| 18 | [cand-0054](candidates/cand-0054.md) | — | 0.974 | 0.94 | 0.97 | 0.97 | 0.99 | 0.99 | evaluated | 72 |
+| 19 | [cand-0055](candidates/cand-0055.md) | — | 0.929 | 0.89 | 0.93 | 0.95 | 0.95 | 0.92 | evaluated | 72 |
+| 20 | [cand-0056](candidates/cand-0056.md) | — | 0.960 | 0.95 | 0.94 | 0.97 | 0.98 | 0.95 | evaluated | 72 |
+| 21 | [cand-0057](candidates/cand-0057.md) | — | 0.981 | 0.97 | 0.97 | 0.98 | 1.00 | 0.99 | evaluated | 72 |
+| 22 | [cand-0058](candidates/cand-0058.md) | — | 0.933 | 0.91 | 0.94 | 0.92 | 0.94 | 0.94 | evaluated | 72 |
+| 23 | [cand-0059](candidates/cand-0059.md) | — | 0.954 | 0.94 | 0.93 | 0.98 | 0.99 | 0.93 | evaluated | 72 |
+| 24 | [cand-0060](candidates/cand-0060.md) | — | 0.982 | 0.95 | 0.98 | 0.99 | 0.99 | 0.99 | evaluated | 72 |
+| 25 | [cand-0061](candidates/cand-0061.md) | — | 0.947 | 0.93 | 0.94 | 0.94 | 0.97 | 0.94 | evaluated | 72 |
+| 60 | [cand-0062](candidates/cand-0062.md) | — | 0.957 | 0.94 | 0.95 | 0.97 | 0.97 | 0.96 | evaluated | 72 |
