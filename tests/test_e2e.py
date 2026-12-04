@@ -120,8 +120,13 @@ def test_resume_across_process_restart(sandbox, nrp_base_url):
     assert state_b2["incumbent"]["cand_id"] == incumbent_id
 
 
-def test_e2e_stub_dry_run(sandbox, nrp_base_url):
+def test_e2e_stub_dry_run(sandbox, nrp_base_url, monkeypatch):
     eval_root = sandbox.eval_root
+    # Report/chart artifacts are deliverables under docs/; a test run must
+    # never overwrite the live ones with its sandbox data.
+    monkeypatch.setattr(report_mod, "REPORT_DIR", sandbox.state / "report")
+    monkeypatch.setattr(report_mod, "CHARTS_DIR", sandbox.state / "report" / "charts")
+    monkeypatch.setattr(report_mod, "DOSSIER_DIR", sandbox.state / "dossier")
     # ---- small frozen manifest (probe 6 / train 2 / held-out 2) ----------
     mdir = eval_root / "corpus"
     mdir.mkdir(parents=True, exist_ok=True)
