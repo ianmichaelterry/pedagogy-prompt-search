@@ -71,3 +71,42 @@ def test_to_dict_json_serializable():
     d = b.to_dict()
     json.dumps(d)  # no raise
     assert d["eval_spent"] == 0
+
+
+def test_ensure_allocation_preserves_spend_on_reentry():
+    b = Budgets(eval_total=21000, gen_total=4000)
+    b.allocate("method-a", 5500)
+    b.spend_eval("method-a", 4320)
+    b.spend_gen("method-a", 25)
+    b.ensure_allocation("method-a", 5500)  # stage retry / new process
+    assert b.get_share("method-a").spent == 4320
+    assert b.get_share("method-a").gen_spent == 25
+    b.ensure_allocation("method-b", 5500)
+    assert b.get_share("method-b").allocated == 5500
+
+
+def test_search_command_does_not_reallocate_spend(monkeypatch):
+    from types import SimpleNamespace
+
+    from click.testing import CliRunner
+
+    from prompt_search import cli as cli_mod
+
+    b = Budgets(eval_total=21000, gen_total=4000)
+    b.allocate("method-a", 5500)
+    b.spend_eval("method-a", 4320)
+    ctx = SimpleNamespace(
+        cfg=SimpleNamespace(eval_budget_per_method=5500),
+        budgets=b, stage="",
+    )
+
+    class FakeMethod:
+        @staticmethod
+        def run(ctx, share):
+            return []
+
+    monkeypatch.setattr(cli_mod, "_ctx", lambda: ctx)
+    monkeypatch.setitem(cli_mod.METHODS, "independent", FakeMethod)
+    result = CliRunner().invoke(cli_mod.cli, ["search", "--method", "independent"])
+    assert result.exit_code == 0, result.output
+    assert b.get_share("method-a").spent == 4320

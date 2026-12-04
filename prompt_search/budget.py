@@ -58,6 +58,17 @@ class Budgets:
         self.shares[name] = s
         return s
 
+    def ensure_allocation(self, name: str, amount: int) -> Share:
+        """Allocate once without resetting spend on stage re-entry.
+
+        `allocate()` intentionally replaces a share (used for fresh ledgers
+        and per-run reserve). Long-running stages must use this instead so a
+        retry cannot zero the budget already consumed."""
+        s = self.get_share(name)
+        if s.allocated == 0:
+            s.allocated = amount
+        return s
+
     def spend_eval(self, share: str, n: int = 1) -> None:
         s = self.get_share(share)
         s.spent += n

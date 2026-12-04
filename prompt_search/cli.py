@@ -56,8 +56,7 @@ def _ctx() -> SearchContext:
                          ("final", cfg.eval_budget_final),
                          ("qd-elites", cfg.eval_budget_qd_elites),
                          ("probe", cfg.eval_budget_probe)):
-        if name not in b.shares or b.shares[name].allocated == 0:
-            b.allocate(name, amount)
+        b.ensure_allocation(name, amount)
     rng = random.Random(cfg.sampling["seed"])
     ctx = SearchContext(cfg=cfg, client=_client(cfg), budgets=b, rng=rng)
     # resume (spec §13): never re-mint a cand id whose runs already exist —
@@ -158,7 +157,7 @@ def calibrate(refs):
     ctx = SearchContext(cfg=cfg, client=client,
                         budgets=load_or_init(STATE_DIR, cfg.eval_budget_total, cfg.gen_budget_total)[0],
                         rng=random.Random(cfg.sampling["seed"]))
-    ctx.budgets.allocate("calibration", cfg.eval_budget_calibration)
+    ctx.budgets.ensure_allocation("calibration", cfg.eval_budget_calibration)
     ctx.budgets.enforce("calibration", sweep_cost(30, len(roster.judge_ids())))
     judged = calib.judge_references(client, cfg, roster.judge_ids())
     ctx.budgets.spend_eval("calibration", sum(
@@ -286,9 +285,8 @@ def search(method, share):
     mod = METHODS[method]
     share = share or SHARES[method]
     ctx.stage = f"search:{method}"
-    ctx.budgets.allocate(share, ctx.cfg.eval_budget_per_method
-                         if ctx.budgets.get_share(share).allocated == 0
-                         else ctx.budgets.get_share(share).allocated)
+    # Allocate once; a retry must preserve the share's accumulated spend.
+    ctx.budgets.ensure_allocation(share, ctx.cfg.eval_budget_per_method)
     click.echo(f"running method {method} (share {share})…")
     mod.run(ctx, share)
     return 0
