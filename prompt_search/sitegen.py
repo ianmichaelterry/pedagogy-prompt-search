@@ -68,6 +68,13 @@ def _load_json(p: Path) -> Any:
         return None
 
 
+def _load_yaml(p: Path) -> Any:
+    try:
+        return yaml.safe_load(p.read_text()) if p.exists() else None
+    except Exception:  # noqa: BLE001 — torn/!include yaml must not kill the site
+        return None
+
+
 def _load_jsonl(p: Path) -> list[dict]:
     out: list[dict] = []
     if not p.exists():
@@ -591,7 +598,7 @@ def build(site_dir: str | Path | None = None) -> tuple[Path, dict]:
     history = _load_jsonl(STATE_DIR / "history.jsonl")
     archive = _load_json(STATE_DIR / "archive.json") or {"niches": {}}
     incumbent = _load_json(STATE_DIR / "incumbent.json")
-    manifest = _load_json(EVAL_ROOT / "corpus" / "manifest.yaml")
+    manifest = _load_yaml(EVAL_ROOT / "corpus" / "manifest.yaml")
     agreement = _load_json(EVAL_ROOT / "calibration" / "results" / "agreement.json")
     transfer = _load_json(EVAL_ROOT / "runs" / "_transfer_matrix.json")
     tasks, task_paths = _load_tasks()
@@ -1058,11 +1065,20 @@ def _index_page(site: _Site, ledger: dict, history: list[dict], manifest: dict |
     L.append("| stage | state |")
     L.append("| --- | --- |")
     L.append(f"| M1 corpus | {'frozen: ' + str(manifest.get('corpus_version')) if manifest else 'pending'} |")
-    L.append(f"| M2 calibration | {'pass' if agreement and agreement.get('pass') else ('FAIL' if agreement else 'pending')} |")
+    if agreement:
+        cal = "pass" if agreement.get("pass") else (
+            f"FAIL ({len(agreement.get('failures', []))} thresholds; "
+            "[details](calibration.md))")
+    else:
+        cal = "pending"
+    L.append(f"| M2 calibration | {cal} |")
     L.append(f"| M3 baselines | {'done (' + str(len([h for h in history if h.get('method') == 'baseline'])) + ')' if any(h.get('method') == 'baseline' for h in history) else 'pending'} |")
     L.append(f"| M5 search | {', '.join(methods_run) if methods_run else 'pending'} |")
-    has_final = any(c.startswith('final-') for cfgs in runs_index.values() for c in cfgs)
-    L.append(f"| M6 final eval | {'done' if has_final else 'pending'} |")
+    hg = report_mod.heldout_grades()
+    final_state = ("pending" if not hg else
+                   f"started ({len(hg)} configs, "
+                   f"{sum(v['n'] for v in hg.values())} held-out runs)")
+    L.append(f"| M6 final eval | {final_state} |")
     L.append(f"| M6 probe | {'done' if transfer else 'pending'} |")
     L.append("")
     ev = ledger.get("eval_spent", 0)
