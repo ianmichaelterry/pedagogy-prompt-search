@@ -77,7 +77,7 @@ class RosterCfg:
     judges: list = field(default_factory=list)          # [{id, family}]
     families: dict = field(default_factory=dict)
     buckets: dict = field(default_factory=dict)
-    probe_subjects: list = field(default_factory=lambda: ["gemma", "gpt-oss"])
+    probe_subjects: list = field(default_factory=lambda: ["gpt-oss"])
     priority_list: list = field(default_factory=list)
     judge_substitutes: list = field(default_factory=lambda: ["gpt-oss", "olmo"])
 

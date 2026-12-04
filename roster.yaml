@@ -10,8 +10,9 @@ generator: qwen3
 validator: deepseek-v4-flash
 # 2026-12-03 (D13): gemma removed from the scoring panel — sustained NRP
 # failure (tiny probe timed out at 182s) with the designated substitute olmo
-# unserved (404). judge-full is the 4 healthy judges below. probe_subjects
-# still includes gemma; revisit if it is still down at M6 probe time.
+# unserved (404). judge-full is the 4 healthy judges below.
+# 2026-12-04 (D20): a live gemma completion still timed out at M6 probe time;
+# the probe therefore runs on the healthy alternate subject gpt-oss only.
 judges:
   - id: deepseek-v4-flash
     family: deepseek
@@ -37,8 +38,9 @@ buckets:
   # subject-family-disjoint judges.
   judge-b: [gpt-oss, kimi, minimax-m2]
   judge-c: [minimax-m2, kimi, deepseek-v4-flash]
-# Generality probe subjects (Section 11.2): run the finalists on each
-probe_subjects: [gemma, gpt-oss]
+# Generality probe subjects (Section 11.2): run the finalists on each.
+# D20: gemma timed out again at M6; gpt-oss is the sole healthy alternate.
+probe_subjects: [gpt-oss]
 # Priority list NRP is expected to serve; drift is expected (Section 6.3)
 priority_list: [kimi, qwen3, gemma, gpt-oss, olmo, minimax-m2, deepseek-v4-flash]
 # Substitute a missing judge from this set, preserving family-disjointness

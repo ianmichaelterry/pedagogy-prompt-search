@@ -356,7 +356,7 @@ def eval_prompt_path(cand_id: str) -> Path:
 
 @cli.command()
 def probe():
-    """M6: generality probe — 4 prompt finalists × 2 other subject models."""
+    """M6: generality probe — 4 prompt finalists × current alternate subjects."""
     cfg = load_search()
     client = _client(cfg)
     ctx = _ctx()
