@@ -456,7 +456,8 @@ def compose(cand):
         cfg, tasks, alone_cid, roster.subject, eval_prompt_path(alone_cid),
         judges, eval_root=EVAL_ROOT)
     reserve = max(0, ctx.budgets.eval_remaining())
-    ctx.budgets.allocate("reserve", reserve)
+    # D15: a compose retry must not reset reserve spend to zero.
+    ctx.budgets.ensure_allocation("reserve", reserve)
     cost = sweep_cost(len(tasks), len(judges))
     if reserve < cost and not final_measured:
         click.echo(f"reserve too small for composition check ({reserve} < {cost}); skipping",
