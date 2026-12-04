@@ -10,7 +10,7 @@ evals/pedagogy/prompts/candidates/*.md
 evals/pedagogy/configs/candidates/*.yaml
 evals/pedagogy/configs/candidates/*.yaml.md
 evals/pedagogy/candidates/
-site/
+# The linked-markdown results site is a deliverable and is tracked in git.
 state/*
 !state/.gitkeep
 docs/report/charts/*.png

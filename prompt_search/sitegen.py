@@ -614,6 +614,9 @@ def build(site_dir: str | Path | None = None) -> tuple[Path, dict]:
     cand_ids = set(history_by_cand)
     for task_name, cfgs in runs_index.items():
         cand_ids.update(cfgs)
+    # Also surface generated candidates whose runs were pruned or never
+    # started (their generation calls are still in the audit log).
+    cand_ids.update(c for c in calls.by_config if c)
     for cand_id in sorted(cand_ids):
         try:
             _candidate_page(site, cand_id, history_by_cand.get(cand_id),
