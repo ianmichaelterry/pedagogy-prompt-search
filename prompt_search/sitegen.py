@@ -25,7 +25,8 @@ from typing import Any
 
 import yaml
 
-from .config import EVAL_ROOT, REPO_ROOT, STATE_DIR
+from . import report as report_mod
+from .config import EVAL_ROOT, REPO_ROOT, STATE_DIR, load_roster
 
 SITE_DEFAULT = REPO_ROOT / "site"
 FENCE = "````"
@@ -169,6 +170,22 @@ class _CallIndex:
         self.by_config: dict[str, list[str]] = defaultdict(list)
         self.failures: dict[str, list[dict]] = defaultdict(list)
         self.n_lines = 0
+        self._run_indexed: set[tuple[str, str]] = set()
+        self._config_indexed: set[tuple[str, str]] = set()
+
+    def _index_context(self, cid: str, rec: dict) -> None:
+        """Index every context a logical call touched (success or failure)."""
+        ctx = rec.get("context") or {}
+        rd = ctx.get("run_dir")
+        if rd:
+            key = str(Path(rd).resolve())
+            if (key, cid) not in self._run_indexed:
+                self.by_run[key].append(cid)
+                self._run_indexed.add((key, cid))
+        cfg = ctx.get("config")
+        if cfg and (cfg, cid) not in self._config_indexed:
+            self.by_config[cfg].append(cid)
+            self._config_indexed.add((cfg, cid))
 
     def scan(self) -> None:
         path = STATE_DIR / "calls.jsonl"
@@ -177,26 +194,26 @@ class _CallIndex:
             self.n_lines += 1
             cid = rec.get("call_id") or f"anon-{self.n_lines}"
             rec["_seq"] = seq = seq + 1
+            self._index_context(cid, rec)
             if rec.get("ok") is False:
                 self.failures[cid].append(rec)
                 if cid not in self.by_id:
-                    # keep failed calls visible too (no response)
+                    # Keep failed calls visible too (no response). If a later
+                    # retry succeeds, the success replaces this canonical row.
                     self.by_id[cid] = rec
                     self.order.append(cid)
                     self.by_role[rec.get("role_tag", "?")].append(cid)
                 continue
-            first = self.by_id.get(cid)
-            if first is None:
+            if cid not in self.by_id:
                 self.by_id[cid] = rec
                 self.order.append(cid)
                 self.by_role[rec.get("role_tag", "?")].append(cid)
-                ctx = rec.get("context") or {}
-                rd = ctx.get("run_dir")
-                if rd:
-                    self.by_run[str(Path(rd).resolve())].append(cid)
-                cfg = ctx.get("config")
-                if cfg:
-                    self.by_config[cfg].append(cid)
+            else:
+                # A retry succeeded: report the logical call as OK while
+                # keeping its original sequence/URL stable across rebuilds.
+                # Failed attempts remain under calls.failures.
+                rec["_seq"] = self.by_id[cid]["_seq"]
+                self.by_id[cid] = rec
 
 
 class _FullRecords:
@@ -344,15 +361,22 @@ def _run_page(site: _Site, run_dir: Path, task: Any, cfg_name: str,
     L.append("")
 
     # ---------------- raw artifacts ----------------------------------------
+    # Do not link into evals/pedagogy/runs/: raw run dirs are intentionally
+    # gitignored, so those links would be broken on the published site. Every
+    # artifact's content is either reproduced above or represented by the
+    # per-call pages; the raw grade files are embedded verbatim here.
     L.append("## Raw artifacts (smevals run dir)")
     L.append("")
-    for name in ("output.txt", "transcript.md", "request.json", "response.json",
-                 "system_prompt.txt", "call_log.jsonl",
-                 "grade/grade.json", "grade/grade.yaml", "grade/judge_calls.jsonl",
-                 "grade/judge_calls_full.jsonl", "grade/judge_prompt.md"):
+    L.append("_The conversation, rendered system prompt, grade, judge prompt, "
+             "and every call's full request/response are reproduced above and "
+             "on the linked call pages. Raw grade artifacts are embedded below; "
+             "the untouched smevals run directory stays with the local artifact "
+             "tree for audit._")
+    L.append("")
+    for name in ("grade/grade.json", "grade/grade.yaml"):
         p = run_dir / name
         if p.exists():
-            L.append(f"- {site.link(page, p, name)}")
+            L.append(_fence_block(f"raw artifact · {name}", p.read_text()))
     L.append("")
     site.write(rel, "\n".join(L))
 
@@ -806,41 +830,35 @@ def _calibration_page(site: _Site, agreement: dict | None) -> None:
                      f"| {site.link(page, p, 'yaml')} |")
         L.append("")
         if (refs_dir / "_runs").exists():
-            L.append("Judge-call transcripts and prompts for each reference live under "
-                     + site.link(page, refs_dir / "_runs", "calibration/_runs/")
-                     + " — one run dir per reference, same layout as search runs.")
+            L.append("Calibration judge calls use the same audit log as search "
+                     "runs; open " + site.link(page, site.root / "calls.md", "all calls")
+                     + " and match `task: calib-*` in a call page's context.")
     site.write("calibration.md", "\n".join(L))
 
 
 def _final_page(site: _Site, runs_index: dict, history_by_cand: dict,
                 transfer: list | None) -> None:
     page = site.root / "final.md"
-    rows = []
-    for task_name, cfgs in runs_index.items():
-        for cfg_name, models in cfgs.items():
-            if not cfg_name.startswith("final-"):
-                continue
-            for model, ts_dirs in models.items():
-                for ts_dir in ts_dirs:
-                    g = _load_json(ts_dir / "grade" / "grade.json") or {}
-                    rows.append((cfg_name, task_name, g))
-    agg: dict[str, list[dict]] = {}
-    for cfg_name, task_name, g in rows:
-        agg.setdefault(cfg_name, []).append(g)
+    # Deliberately use the report's compatibility aggregation, not every
+    # grade under final-*: old five-judge and old-prompt artifacts stay
+    # browsable on run/candidate pages, but must not contaminate this table.
+    hg = report_mod.heldout_grades()
     L = ["# Held-out final (M6, Tier B)", "",
          "10 finalists + QD elites on the frozen 30 single + 8 multi scenarios, "
-         "full judge panel (4 judges since D13). This set was never run during search.", ""]
-    if agg:
+         "full current judge panel. This set was never run during search.", ""]
+    if hg:
         L.append("| config | n runs | score | D1 | D2 | D3 | D4 | D5 |")
         L.append("| --- | --- | --- | --- | --- | --- | --- | --- |")
-        for cfg_name in sorted(agg, key=lambda c: -(sum(g.get("score", 0) for g in agg[c]) / len(agg[c]))):
-            gs = agg[cfg_name]
-            score = sum(g.get("score", 0) for g in gs) / len(gs)
-            dims = {k: sum(g.get("metrics", {}).get(k, 0) for g in gs) / len(gs)
-                    for k in DIM_NAMES}
+        for cfg_name in sorted(hg, key=lambda c: -hg[c]["score"]):
+            v = hg[cfg_name]
+            dims = v["metrics"]
             L.append(f"| {site.link(page, site.root / 'candidates' / f'{_slug(cfg_name)}.md', cfg_name)} "
-                     f"| {len(gs)} | **{score:.3f}** | "
+                     f"| {v['n']} | **{v['score']:.3f}** | "
                      + " | ".join(f"{dims[k]:.2f}" for k in DIM_NAMES) + " |")
+        L.append("")
+        L.append("_Only runs compatible with the current judge panel and rendered "
+                 "prompt are counted. Retired-panel and older-prompt runs remain "
+                 "visible on the scenario and candidate pages as audit artifacts._")
     else:
         L.append("_No held-out final runs yet — run `make finaleval`._")
     L.append("")
@@ -848,9 +866,11 @@ def _final_page(site: _Site, runs_index: dict, history_by_cand: dict,
 
 
 def _probe_page(site: _Site, transfer: list | None) -> None:
+    subjects = load_roster().probe_subjects
     L = ["# Generality probe (M6)", "",
-         "4 finalists × 2 other subject models on the held-out set: does the "
-         "prompt's advantage transfer across models?", ""]
+         f"4 finalists × {len(subjects)} alternate subject model(s) "
+         f"({', '.join(subjects)}) on the held-out set: does the prompt's "
+         "advantage transfer across models?", ""]
     if transfer:
         L.append("| prompt | subject | fitness |")
         L.append("| --- | --- | --- |")
@@ -867,22 +887,30 @@ def _compose_page(site: _Site, runs_index: dict) -> None:
     L = ["# Composition check (§11.4)", "",
          "Winner alone vs composed with the live `basic_prompt_filter` role "
          "suffixes, on held-out role-tagged scenarios.", ""]
-    agg: dict[str, list[float]] = {}
+    # The "alone" leg must come from the same current-panel aggregation as
+    # final.md; composed-* runs are fresh and have no retired-panel history.
+    hg = report_mod.heldout_grades()
+    agg: dict[str, tuple[int, float]] = {
+        cfg: (v["n"], v["score"]) for cfg, v in hg.items()}
     for task_name, cfgs in runs_index.items():
         for cfg_name in cfgs:
-            if not (cfg_name.startswith("composed-") or cfg_name.startswith("final-")):
+            if not cfg_name.startswith("composed-"):
                 continue
+            scores = []
             for model, ts_dirs in cfgs[cfg_name].items():
                 for ts_dir in ts_dirs:
                     g = _load_json(ts_dir / "grade" / "grade.json") or {}
                     if g.get("score") is not None:
-                        agg.setdefault(cfg_name, []).append(g["score"])
+                        scores.append(g["score"])
+            if scores:
+                agg[cfg_name] = (len(scores), sum(scores) / len(scores))
     if agg:
         L.append("| config | n | mean score |")
         L.append("| --- | --- | --- |")
         for cfg_name in sorted(agg):
+            n, mean = agg[cfg_name]
             L.append(f"| {site.link(page, site.root / 'candidates' / f'{_slug(cfg_name)}.md', cfg_name)} "
-                     f"| {len(agg[cfg_name])} | {sum(agg[cfg_name]) / len(agg[cfg_name]):.3f} |")
+                     f"| {n} | {mean:.3f} |")
     dpath = REPO_ROOT / "docs" / "dossier" / "composition.md"
     if dpath.exists():
         L.append("")
@@ -1022,8 +1050,8 @@ def _index_page(site: _Site, ledger: dict, history: list[dict], manifest: dict |
     L.append("")
     rep = REPO_ROOT / "docs" / "report" / "report.md"
     if rep.exists():
-        L.append(f"The narrative report (M7) lives at {site.link(page, rep, 'docs/report/report.md')}"
-                 f", charts in {site.link(page, rep.parent / 'charts', 'docs/report/charts/')}.")
+        L.append(f"The narrative report (M7) lives at "
+                 f"{site.link(page, rep, 'docs/report/report.md')}.")
         L.append("")
     L.append("## Status")
     L.append("")

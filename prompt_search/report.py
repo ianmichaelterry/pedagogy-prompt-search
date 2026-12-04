@@ -9,7 +9,7 @@ from typing import Any
 
 import yaml
 
-from .config import EVAL_ROOT, REPO_ROOT, STATE_DIR
+from .config import EVAL_ROOT, REPO_ROOT, STATE_DIR, load_roster
 
 REPORT_DIR = REPO_ROOT / "docs" / "report"
 CHARTS_DIR = REPORT_DIR / "charts"
@@ -42,19 +42,80 @@ def _archive() -> dict:
     return _load_json(STATE_DIR / "archive.json") or {"niches": {}}
 
 
-def heldout_grades() -> dict[str, dict]:
-    """grade.json artifacts under runs/<task>/<finalist-config>/... keyed by config."""
-    out: dict[str, dict] = {}
+def _final_prompt_sha(config: str, task_name: str, tasks: dict, cfg) -> str | None:
+    """Expected rendered prompt hash for a final config, if its prompt exists."""
+    base = config.removeprefix("final-")
+    candidates = EVAL_ROOT / "prompts" / "candidates"
+    baselines = EVAL_ROOT / "prompts" / "baselines"
+    prompt = candidates / f"{config}.md"
+    if not prompt.exists():
+        prompt = candidates / f"{base}.md"
+    if not prompt.exists():
+        prompt = baselines / f"{base}.md"
+    task = tasks.get(task_name)
+    if not prompt.exists() or task is None:
+        return None
+    from .evaluate import _render_system_prompt
+    rendered = _render_system_prompt(prompt.read_text(), cfg, task)
+    import hashlib
+    return hashlib.sha256(rendered.encode()).hexdigest()
+
+
+def heldout_grades(judge_panel: list[str] | None = None) -> dict[str, dict]:
+    """Current-panel held-out grades keyed by final config.
+
+    One newest compatible run per scenario is counted. Runs from retired
+    panels (D13's predecessor) or from an older prompt version remain in the
+    artifact tree and on the site, but cannot dilute current final scores.
+    """
+    from .config import load_roster, load_search
+    from .corpus import load_all_tasks
+    from .evaluate import read_run_spec
+
+    panel = judge_panel
+    if panel is None:
+        try:
+            panel = load_roster().judge_ids()
+        except Exception:  # noqa: BLE001 — no roster: disable panel filtering
+            panel = None
+    cfg = load_search()
+    tasks = {t.name: t for t in load_all_tasks(EVAL_ROOT / "tasks")}
+
+    # config -> task -> (run timestamp, grade), newest compatible only
+    selected: dict[str, dict[str, tuple[str, dict]]] = {}
     runs = EVAL_ROOT / "runs"
     if not runs.exists():
-        return out
-    for g in sorted(runs.rglob("grade.json")):
-        parts = g.relative_to(runs).parts  # task/config/model/ts/grade/grade.json
-        if len(parts) >= 2 and parts[1].startswith("final-"):
-            out.setdefault(parts[1], []).append(json.loads(g.read_text()))
-    return {k: {"score": sum(x["score"] for x in v) / len(v),
-                "metrics": _mean_metrics(v), "n": len(v)}
-            for k, v in out.items()}
+        return {}
+    for gpath in sorted(runs.rglob("grade.json")):
+        parts = gpath.relative_to(runs).parts  # task/config/model/ts/grade/grade.json
+        if len(parts) < 6 or not parts[1].startswith("final-"):
+            continue
+        task_name, config, run_ts = parts[0], parts[1], parts[3]
+        try:
+            grade = json.loads(gpath.read_text())
+        except Exception:  # noqa: BLE001 — torn artifact
+            continue
+        run_dir = gpath.parent.parent
+        spec = read_run_spec(run_dir)
+        requested = spec.get("judges")
+        if requested is None:
+            requested = grade.get("judges") or []
+        if panel is not None and (set(requested) != set(panel)
+                                  or len(requested) != len(panel)):
+            continue
+        want_prompt = _final_prompt_sha(config, task_name, tasks, cfg)
+        got_prompt = spec.get("system_prompt_sha256")
+        if want_prompt and got_prompt != want_prompt:
+            continue
+        prev = selected.setdefault(config, {}).get(task_name)
+        if prev is None or run_ts > prev[0]:
+            selected[config][task_name] = (run_ts, grade)
+    out: dict[str, dict] = {}
+    for config, per_task in selected.items():
+        grades = [g for _, g in per_task.values()]
+        out[config] = {"score": sum(x["score"] for x in grades) / len(grades),
+                       "metrics": _mean_metrics(grades), "n": len(grades)}
+    return out
 
 
 def _mean_metrics(grades: list[dict]) -> dict[str, float]:
@@ -212,9 +273,10 @@ def report() -> Path:
                   ""]
 
     if best:
+        panel_n = len(load_roster().judge_ids())
         lines += [f"- **Recommendation:** deploy `{best[0].removeprefix('final-')}` "
                   f"(held-out fitness **{best[1]['score']:.3f}** across {best[1]['n']} runs, "
-                  f"5-judge panel, 38 frozen held-out scenarios).",
+                  f"{panel_n}-judge panel, 38 frozen held-out scenarios).",
                   f"- Full prompt text: `docs/dossier/winner-prompt.md`.",
                   "- One-paragraph evidence: the winner was selected on a frozen held-out set "
                   "never run during search; the number to beat was Basic v1.4's Tier B score "
@@ -264,9 +326,11 @@ def report() -> Path:
         lines += [""]
 
     # 5. Generality probe
+    probe_subjects = ", ".join(load_roster().probe_subjects)
     lines += ["## 5. Generality probe", "",
               "Transfer matrix (`charts/transfer-matrix.png`, from `runs/_transfer_matrix.json`): "
-              "do the 4 finalists' orderings hold across subject models qwen3 / gemma / gpt-oss?",
+              f"do the 4 finalists' orderings hold across alternate subject models "
+              f"({probe_subjects})?",
               ""]
 
     # 6. Validity

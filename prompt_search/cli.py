@@ -16,7 +16,8 @@ from . import corpus as corpus_mod
 from . import distill, report as report_mod
 from .budget import BudgetExhausted, Budgets, load_or_init
 from .config import EVAL_ROOT, REPO_ROOT, STATE_DIR, load_roster, load_search
-from .evaluate import evaluate_candidate, heldout_tasks, sweep_cost, write_candidate
+from .evaluate import (evaluate_candidate, has_reusable_runs, heldout_tasks,
+                       sweep_cost, write_candidate)
 from .methods import hillclimb, independent, qd_archive
 from .methods.base import SearchContext
 from .nrp import NRPClient
@@ -449,10 +450,11 @@ def compose(cand):
     # when finaleval already measured it, run_task reuses those graded runs
     # (idempotent — zero judge calls); otherwise it is a fresh reserve spend.
     alone_cid = f"final-{cand}"
-    if not (EVAL_ROOT / "prompts" / "candidates" / f"{alone_cid}.md").exists():
-        write_candidate(alone_cid, base.read_text(), roster.subject)
-    final_measured = (EVAL_ROOT / "runs").exists() and any(
-        (EVAL_ROOT / "runs").glob(f"*/{alone_cid}/*/output.txt"))
+    # Materialize the exact baseline/candidate text that finaleval measured.
+    write_candidate(alone_cid, base.read_text(), roster.subject)
+    final_measured = has_reusable_runs(
+        cfg, tasks, alone_cid, roster.subject, eval_prompt_path(alone_cid),
+        judges, eval_root=EVAL_ROOT)
     reserve = max(0, ctx.budgets.eval_remaining())
     ctx.budgets.allocate("reserve", reserve)
     cost = sweep_cost(len(tasks), len(judges))

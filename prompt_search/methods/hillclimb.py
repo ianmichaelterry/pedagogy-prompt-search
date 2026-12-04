@@ -6,7 +6,7 @@ import sys
 from pathlib import Path
 
 from ..budget import BudgetExhausted
-from ..evaluate import probe_tasks, write_candidate
+from ..evaluate import evaluate_candidate, probe_tasks, write_candidate
 from ..config import STATE_DIR
 from .base import (SearchContext, category_summary, exhausted, history_record,
                    mission_brief, pattern_library, run_tier_a)
@@ -100,12 +100,21 @@ def run(ctx: SearchContext, share: str = "method-b") -> dict:
     iteration = 0
     rejected_streak = 0
     if state.get("incumbent"):
-        # resume (spec §13): continue climbing from the persisted incumbent.
-        # The Tier A sweep below re-uses its existing graded runs — the
-        # ledger does not move (idempotent re-evaluation).
+        # Resume (spec §13): continue climbing from the persisted incumbent.
+        # Its Tier A grades were banked under the *pre-restart* process's
+        # bucket rotation; process-local bucket_ix resets to 0, so ordinary
+        # rotate-then-reuse would launch a fresh, scientifically different
+        # sweep. Load existing grades read-only first (same prompt/model/task,
+        # any historical bucket), falling back to a normal sweep only if a
+        # task is missing its banked grade.
         cand_id = state["incumbent"]["cand_id"]
         prompt_text = state["prompt"]
-        result = run_tier_a(ctx, cand_id, share)
+        tasks = probe_tasks(ctx.cfg)
+        result = evaluate_candidate(
+            ctx.client, ctx.cfg, cand_id, tasks, [],
+            stage=ctx.stage or share, reuse_graded=True)
+        if len(result.per_task) < len(tasks):
+            result = run_tier_a(ctx, cand_id, share)
         incumbent = {"cand_id": cand_id, "prompt": prompt_text,
                      "fitness": result.fitness, "dims": result.dims,
                      "result": result}

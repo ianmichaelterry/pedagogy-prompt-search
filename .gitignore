@@ -13,5 +13,4 @@ evals/pedagogy/candidates/
 # The linked-markdown results site is a deliverable and is tracked in git.
 state/*
 !state/.gitkeep
-docs/report/charts/*.png
 *.egg-info/

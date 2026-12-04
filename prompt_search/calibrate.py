@@ -1,5 +1,5 @@
 # Calibration protocol (spec §8.5): 30 reference transcripts + gold labels
-# (agent-drafted per DECISIONS.md D3, team spot-review gate), 5-judge panel
+# (agent-drafted per DECISIONS.md D3, team spot-review gate), D13 judge panel
 # evaluation, agreement report, thresholds, ONE revision round, escalation.
 from __future__ import annotations
 

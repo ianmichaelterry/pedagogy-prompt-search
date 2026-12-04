@@ -8,6 +8,7 @@
 # SMEVALS_BIN selects the external `smevals` CLI instead (see DECISIONS.md D1).
 from __future__ import annotations
 
+import hashlib
 import json
 import os
 import shutil
@@ -26,7 +27,7 @@ from .corpus import Task
 from .nrp import NRPClient
 
 TIER_A_COST = 72    # 24 probe tasks × 3 rotating judges
-TIER_B_COST = 190  # 38 held-out tasks × all 5 judges
+TIER_B_COST = 152   # 38 held-out tasks × 4 current-panel judges (D13)
 
 
 @dataclass
@@ -94,29 +95,227 @@ def _task_env(task: Task, extra: dict[str, str]) -> dict[str, str]:
     return env
 
 
+def _render_system_prompt(text: str, cfg: SearchCfg, task: Task) -> str:
+    """Mirror runners/run-llm's template rendering for run signatures."""
+    return (
+        text.replace("{{CURRENT_DATE}}", cfg.fixture_date)
+        .replace("{{CURRENT_WEEKDAY}}", cfg.fixture_weekday)
+        .replace("{{USER_NAME}}", task.persona_name or "friend")
+    )
+
+
+def make_run_spec(cfg: SearchCfg, task: Task, config_name: str, model: str,
+                  system_prompt_file: Path, judges: list[str],
+                  stage: str | None = None,
+                  eval_root: Path = EVAL_ROOT) -> dict:
+    """Compatibility signature for one task evaluation.
+
+    A completed grade is reusable only when it was produced for the same
+    rendered prompt, subject, and requested judge set. This prevents a panel
+    change (D13) or a regenerated baseline from silently reusing stale final
+    artifacts merely because the config name is unchanged.
+    """
+    rendered = _render_system_prompt(Path(system_prompt_file).read_text(), cfg, task)
+    rubric = Path(eval_root) / "rubric.yaml"
+    user_sim = os.environ.get("NRP_USERSIM_MODEL")
+    if not user_sim:
+        try:
+            user_sim = load_roster().user_sim
+        except Exception:  # noqa: BLE001 — signature must still be writable
+            user_sim = None
+    return {
+        "version": 1,
+        "task": task.name,
+        "config": config_name,
+        "model": model,
+        "stage": stage,
+        "judges": list(dict.fromkeys(judges)),
+        "system_prompt_sha256": hashlib.sha256(rendered.encode()).hexdigest(),
+        "user_sim": user_sim,
+        "fixture_date": cfg.fixture_date,
+        "fixture_weekday": cfg.fixture_weekday,
+        "rubric_sha256": hashlib.sha256(rubric.read_bytes()).hexdigest()
+        if rubric.exists() else None,
+    }
+
+
+def read_run_spec(run_dir: Path) -> dict:
+    """Load a run signature, inferring it for pre-signature artifacts.
+
+    Older run dirs have no run_spec.json. Their judge calls carry the full
+    requested panel in context.judges, and the runner persisted the rendered
+    system prompt, so we can classify them without inventing metadata.
+    """
+    run_dir = Path(run_dir)
+    spec: dict = {}
+    p = run_dir / "run_spec.json"
+    if p.exists():
+        try:
+            loaded = json.loads(p.read_text())
+            if isinstance(loaded, dict):
+                spec.update(loaded)
+        except Exception:  # noqa: BLE001 — fall through to inference
+            pass
+    if not spec.get("system_prompt_sha256"):
+        sp = run_dir / "system_prompt.txt"
+        if sp.exists():
+            spec["system_prompt_sha256"] = hashlib.sha256(sp.read_bytes()).hexdigest()
+    if not spec.get("judges"):
+        for log_name in (Path("grade") / "judge_calls_full.jsonl",
+                         Path("call_log.jsonl")):
+            log = run_dir / log_name
+            if not log.exists():
+                continue
+            found = False
+            try:
+                with log.open() as f:
+                    for line in f:
+                        if not line.strip():
+                            continue
+                        rec = json.loads(line)
+                        ctx = rec.get("context") or {}
+                        requested = ctx.get("judges")
+                        if requested:
+                            spec["judges"] = [j.strip() for j in str(requested).split(",")
+                                              if j.strip()]
+                            for key in ("task", "config", "model"):
+                                if ctx.get(key):
+                                    spec.setdefault(key, ctx[key])
+                            found = True
+                            break
+            except Exception:  # noqa: BLE001 — try the next artifact
+                pass
+            if found:
+                break
+    return spec
+
+
+def run_spec_matches(spec: dict, expected: dict, grade: dict,
+                     ignore_judges: bool = False) -> bool:
+    """True when an existing graded run is compatible with `expected`.
+
+    `ignore_judges` is for resuming a search method's own incumbent: that
+    operation must reuse the candidate's banked Tier A grades even though the
+    process-local bucket rotation restarted. Final/probe reuse stays strict.
+    """
+    for key in ("task", "config", "model"):
+        want = expected.get(key)
+        got = spec.get(key)
+        if want and got and str(got) != str(want):
+            return False
+    want_prompt = expected.get("system_prompt_sha256")
+    if not want_prompt or spec.get("system_prompt_sha256") != want_prompt:
+        return False
+    if not ignore_judges:
+        expected_judges = list(expected.get("judges") or [])
+        stored_judges = spec.get("judges")
+        if stored_judges is None:
+            # Last-resort legacy fallback: the judges that actually scored.
+            stored_judges = grade.get("judges") or []
+        if set(stored_judges) != set(expected_judges):
+            return False
+        if len(stored_judges) != len(expected_judges):
+            return False
+    want_user_sim = expected.get("user_sim")
+    got_user_sim = spec.get("user_sim")
+    if want_user_sim and got_user_sim and want_user_sim != got_user_sim:
+        return False
+    return True
+
+
+def find_reusable_grade(eval_root: Path, task: Task, config_name: str,
+                        model: str, expected: dict,
+                        ignore_judges: bool = False) -> tuple[Path, dict] | None:
+    """Newest grade under this task/config/model compatible with `expected`."""
+    run_root = Path(eval_root) / "runs" / task.name / config_name / model
+    if not run_root.exists():
+        return None
+    for run_dir in sorted((p for p in run_root.iterdir() if p.is_dir()),
+                          key=lambda p: p.name, reverse=True):
+        grade_path = run_dir / "grade" / "grade.json"
+        if not (run_dir / "output.txt").exists() or not grade_path.exists():
+            continue
+        try:
+            grade = json.loads(grade_path.read_text())
+        except Exception:  # noqa: BLE001 — ignore a torn grade and keep looking
+            continue
+        if run_spec_matches(read_run_spec(run_dir), expected, grade,
+                            ignore_judges=ignore_judges):
+            return run_dir, grade
+    return None
+
+
+def find_resumable_run(eval_root: Path, task: Task, config_name: str,
+                       model: str, expected: dict) -> Path | None:
+    """Newest compatible interrupted run (output, but no completed grade).
+
+    Retrying a task after a runner/checker interruption must continue in the
+    same directory; otherwise every retry buys the subject completion again.
+    Incompatible old panels/prompts are never resumed.
+    """
+    run_root = Path(eval_root) / "runs" / task.name / config_name / model
+    if not run_root.exists():
+        return None
+    for run_dir in sorted((p for p in run_root.iterdir() if p.is_dir()),
+                          key=lambda p: p.name, reverse=True):
+        if not (run_dir / "output.txt").exists():
+            continue
+        if (run_dir / "grade" / "grade.json").exists():
+            continue
+        if run_spec_matches(read_run_spec(run_dir), expected, {}):
+            return run_dir
+    return None
+
+
+def has_reusable_runs(cfg: SearchCfg, tasks: list[Task], config_name: str,
+                      model: str, system_prompt_file: Path,
+                      judges: list[str], eval_root: Path = EVAL_ROOT) -> bool:
+    """True only if every task has a compatible banked grade."""
+    for task in tasks:
+        expected = make_run_spec(cfg, task, config_name, model,
+                                 system_prompt_file, judges, eval_root=eval_root)
+        if find_reusable_grade(eval_root, task, config_name, model, expected) is None:
+            return False
+    return True
+
+
 def run_task(cfg: SearchCfg, task: Task, config_name: str, model: str,
              system_prompt_file: Path, judges: list[str],
              eval_root: Path = EVAL_ROOT, use_cli: bool | None = None,
              stage: str | None = None) -> dict | None:
     """Run one task under one config and grade it with the given judge bucket.
-    Resumable: a run with a grade.json is skipped (spec §13). Returns the
-    grade dict or None if the run already exists."""
-    ts = datetime.now().strftime("%Y%m%d-%H%M%S")
-    run_dir = eval_root / "runs" / task.name / config_name / model
-    latest = sorted(run_dir.glob("*/output.txt")) if run_dir.exists() else []
-    if latest:
-        # idempotent re-run (spec §13): reuse the newest existing output —
-        # no new model or judge calls are made, so the ledger doesn't move.
-        existing = latest[-1].parent
-        grade = existing / "grade" / "grade.json"
-        if grade.exists():
-            g = json.loads(grade.read_text())
-            g["_reused"] = True
-            return g
-        run_dir = existing
+
+    Resumable by compatibility signature (spec §13 as amended by D13): only a
+    grade for the same task, subject, rendered prompt, and requested judge
+    panel is reused. A panel or prompt change writes a fresh run dir, leaving
+    the old artifacts and grades intact for audit/site generation.
+    """
+    run_root = eval_root / "runs" / task.name / config_name / model
+    expected = make_run_spec(cfg, task, config_name, model, system_prompt_file,
+                             judges, stage=stage, eval_root=eval_root)
+    reusable = find_reusable_grade(eval_root, task, config_name, model, expected)
+    if reusable is not None:
+        _, grade = reusable
+        grade["_reused"] = True
+        return grade
+
+    # A retry after the runner completed but the checker/grader was
+    # interrupted must reuse the existing output; re-running the runner would
+    # buy a second subject completion for the same task (spec §13).
+    resumable = find_resumable_run(eval_root, task, config_name, model, expected)
+    have_output = resumable is not None
+    if resumable is not None:
+        run_dir = resumable
+        (run_dir / "run_spec.json").write_text(json.dumps(expected, indent=2))
     else:
-        run_dir = run_dir / ts
+        ts = datetime.now().strftime("%Y%m%d-%H%M%S")
+        run_dir = run_root / ts
+        suffix = 0
+        while run_dir.exists():
+            suffix += 1
+            run_dir = run_root / f"{ts}-{suffix}"
         run_dir.mkdir(parents=True, exist_ok=True)
+        (run_dir / "run_spec.json").write_text(json.dumps(expected, indent=2))
 
     use_cli = use_cli if use_cli is not None else bool(os.environ.get("SMEVALS_BIN"))
     env = _task_env(task, {
@@ -136,21 +335,22 @@ def run_task(cfg: SearchCfg, task: Task, config_name: str, model: str,
         "run_dir": str(run_dir),
         "judges": ",".join(judges),
     })
-    if use_cli:
-        smevals_bin = os.environ["SMEVALS_BIN"]
-        cmd = [smevals_bin, "run", "--eval", str(eval_root),
-               "--task", task.name, "--config", config_name]
-        res = subprocess.run(cmd, env=env, capture_output=True, text=True,
-                            cwd=str(run_dir))
-        if res.returncode != 0:
-            raise RuntimeError(f"smevals run failed for {task.name}/{config_name}: {res.stderr}")
-        (run_dir / "output.txt").write_text(res.stdout)
-    else:
-        runner = eval_root / "runners" / "run-llm"
-        res = subprocess.run([sys.executable, str(runner)], env=env,
-                             capture_output=True, text=True, cwd=str(run_dir))
-        if res.returncode != 0:
-            raise RuntimeError(f"runner failed for {task.name}/{config_name}: {res.stderr}")
+    if not have_output:
+        if use_cli:
+            smevals_bin = os.environ["SMEVALS_BIN"]
+            cmd = [smevals_bin, "run", "--eval", str(eval_root),
+                   "--task", task.name, "--config", config_name]
+            res = subprocess.run(cmd, env=env, capture_output=True, text=True,
+                                 cwd=str(run_dir))
+            if res.returncode != 0:
+                raise RuntimeError(f"smevals run failed for {task.name}/{config_name}: {res.stderr}")
+            (run_dir / "output.txt").write_text(res.stdout)
+        else:
+            runner = eval_root / "runners" / "run-llm"
+            res = subprocess.run([sys.executable, str(runner)], env=env,
+                                 capture_output=True, text=True, cwd=str(run_dir))
+            if res.returncode != 0:
+                raise RuntimeError(f"runner failed for {task.name}/{config_name}: {res.stderr}")
 
     # required pre-check: transcript well-formed (spec §7.6.2)
     lint = eval_root / "checkers" / "transcript-lint"
@@ -184,6 +384,7 @@ def evaluate_candidate(
     stage: str | None = None,
     budgets=None,
     share: str | None = None,
+    reuse_graded: bool = False,
 ) -> EvalResult:
     """Run a candidate over a set of tasks with one judge bucket and aggregate
     (spec §8.3): fitness = mean Grade score; dims = per-dimension means.
@@ -194,7 +395,12 @@ def evaluate_candidate(
     With `budgets` + `share`, judge calls are spent per graded task (from the
     main thread) instead of per sweep: a sweep aborted mid-way has already
     banked its completed grades, and a retried sweep reuses them (§13) without
-    double-counting."""
+    double-counting.
+
+    `reuse_graded` is a read-only resume mode: it loads this candidate's
+    already-banked grades (prompt/model/task match, any historical Tier A
+    bucket) and makes no NRP calls. It is used when a search method resumes
+    its persisted incumbent after the process-local bucket rotation reset."""
     roster = load_roster()
     model = model or roster.subject
     if system_prompt_file is None:
@@ -215,6 +421,17 @@ def evaluate_candidate(
             budgets.spend_eval(share, len(grade.get("judges", [])))
 
     def _one(task: Task) -> dict | None:
+        if reuse_graded:
+            expected = make_run_spec(cfg, task, cand_id, model,
+                                     system_prompt_file, judges, stage=stage,
+                                     eval_root=eval_root)
+            found = find_reusable_grade(eval_root, task, cand_id, model,
+                                        expected, ignore_judges=True)
+            if found is None:
+                return None
+            grade = found[1]
+            grade["_reused"] = True
+            return grade
         for attempt in (0, 1):  # one retry absorbs a transient task failure
             try:
                 g = run_task(cfg, task, cand_id, model, system_prompt_file, judges,
