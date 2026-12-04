@@ -319,7 +319,7 @@ def finaleval():
                     finalists[cid] = p
     def _tier_b(name: str, prompt_path: Path, share: str) -> None:
         write_candidate(f"final-{name}", prompt_path.read_text(), roster.subject)
-        bucket = roster.judge_ids()  # judge-full: all five
+        bucket = roster.judge_ids()  # judge-full: full healthy panel (4 since D13)
         ctx.budgets.enforce(share, sweep_cost(len(tasks), len(bucket)))
         res = evaluate_candidate(client, cfg, f"final-{name}", tasks, bucket,
                                  system_prompt_file=eval_prompt_path(f"final-{name}"),

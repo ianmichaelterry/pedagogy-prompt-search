@@ -8,6 +8,10 @@ user_sim: gpt-oss
 user_sim_fallback: olmo
 generator: qwen3
 validator: deepseek-v4-flash
+# 2026-12-03 (D13): gemma removed from the scoring panel — sustained NRP
+# failure (tiny probe timed out at 182s) with the designated substitute olmo
+# unserved (404). judge-full is the 4 healthy judges below. probe_subjects
+# still includes gemma; revisit if it is still down at M6 probe time.
 judges:
   - id: deepseek-v4-flash
     family: deepseek
@@ -17,8 +21,6 @@ judges:
     family: minimax
   - id: kimi
     family: moonshot
-  - id: gemma
-    family: google
 families:
   qwen3: alibaba
   "gpt-oss": openai
@@ -30,8 +32,11 @@ families:
 # Tier A rotation buckets (3 judges each, families disjoint from subject/generator)
 buckets:
   judge-a: [deepseek-v4-flash, gpt-oss, minimax-m2]
-  judge-b: [gpt-oss, kimi, gemma]
-  judge-c: [minimax-m2, gemma, deepseek-v4-flash]
+  # D13: gemma replaced in judge-b/judge-c by healthy panel judges
+  # (minimax-m2 into b, kimi into c); each bucket keeps 3 distinct,
+  # subject-family-disjoint judges.
+  judge-b: [gpt-oss, kimi, minimax-m2]
+  judge-c: [minimax-m2, kimi, deepseek-v4-flash]
 # Generality probe subjects (Section 11.2): run the finalists on each
 probe_subjects: [gemma, gpt-oss]
 # Priority list NRP is expected to serve; drift is expected (Section 6.3)

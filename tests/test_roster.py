@@ -23,7 +23,7 @@ def test_constraints_hold_on_default_roster():
 
 def test_constraint_catches_judge_sharing_subject_family():
     r = load_roster()
-    # qwen3 (alibaba) is the subject; judges are the fixed five → fine.
+    # qwen3 (alibaba) is the subject; judges are the fixed four → fine.
     # A panel containing a qwen-family judge must fail:
     from prompt_search.config import RosterCfg
     bad = RosterCfg()
@@ -46,19 +46,22 @@ def test_resolve_all_available():
     assert rr.subject == "qwen3"
     assert rr.user_sim == "gpt-oss"
     assert sorted(rr.judges) == sorted(["deepseek-v4-flash", "gpt-oss",
-                                        "minimax-m2", "kimi", "gemma"])
+                                        "minimax-m2", "kimi"])
     assert rr.substitutions == []
     assert set(rr.buckets["judge-a"]) == {"deepseek-v4-flash", "gpt-oss", "minimax-m2"}
+    assert set(rr.buckets["judge-b"]) == {"gpt-oss", "kimi", "minimax-m2"}
+    assert set(rr.buckets["judge-c"]) == {"minimax-m2", "kimi", "deepseek-v4-flash"}
 
 
 def test_resolve_substitutes_missing_judge():
     r = load_roster()
     rr = resolve(r, FakeClient([m for m in ALL if m != "kimi"]))
     assert "kimi" not in rr.judges
-    assert len(rr.judges) == 5
+    assert len(rr.judges) == 4
     assert any(s["original"] == "kimi" for s in rr.substitutions)
     # family-disjointness preserved: gpt-oss (openai) is disjoint from qwen3
     assert r.family("gpt-oss") != r.family("qwen3")
+    assert "gemma" not in rr.judges
     # buckets still 3 judges each
     for name, members in rr.buckets.items():
         assert len(members) == 3

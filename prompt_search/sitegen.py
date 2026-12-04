@@ -826,7 +826,7 @@ def _final_page(site: _Site, runs_index: dict, history_by_cand: dict,
         agg.setdefault(cfg_name, []).append(g)
     L = ["# Held-out final (M6, Tier B)", "",
          "10 finalists + QD elites on the frozen 30 single + 8 multi scenarios, "
-         "full 5-judge panel. This set was never run during search.", ""]
+         "full judge panel (4 judges since D13). This set was never run during search.", ""]
     if agg:
         L.append("| config | n runs | score | D1 | D2 | D3 | D4 | D5 |")
         L.append("| --- | --- | --- | --- | --- | --- | --- | --- |")
